@@ -1,0 +1,78 @@
+{
+  "schema": "G0_audit_contract_v1",
+  "master_plan_status": "FROZEN_CANDIDATE_V1_NOT_OWNER_RATIFIED",
+  "registration_sha256": "783bf5a3a0a2c0727919b017ee1ab247b6ee42b8bfa57f41af91d1e632930bad",
+  "frame_contract": "frame_contract.json",
+  "capture_limits_si": [
+    0.0001,
+    0.0008726646259971648,
+    0.001,
+    0.003490658503988659
+  ],
+  "capture_hold_s": 0.04,
+  "capture_window": "21 endpoints spanning 40ms ending at t_latch^-",
+  "G5_nominal_limits": {
+    "relative_linear_m_s": 0.00035,
+    "relative_linear_strict_m_s": 0.0001,
+    "relative_angular_rad_s": 0.00034906585039886593,
+    "joint_speed_rad_s": 0.00035,
+    "position_drift_20_m": 0.0005,
+    "rotation_drift_20_rad": 0.0017453292519943296,
+    "joint_drift_20_rad": 0.0017453292519943296,
+    "position_drift_60_m": 0.001,
+    "rotation_drift_60_rad": 0.003490658503988659,
+    "joint_drift_60_rad": 0.003490658503988659,
+    "load_fraction": 1.0
+  },
+  "post20_window": "[t_latch+18,t_latch+20]",
+  "post60_window": "[t_latch+20,t_latch+60]",
+  "guard_estimation": "Historical values only; truth never fed back",
+  "exact_energy": "Body mass projection plus joint armature; includes target independent soft-weld DOFs",
+  "theoretical_qualifications": "THEORY_REVIEW.md",
+  "unresolved": [
+    "Owner ratification of master mathematical errata and physical mating frame",
+    "General scalar weld elastic potential not identified",
+    "No historical q-star latch or controlled 60s qualification",
+    "Archived target-distance 1mm and intended contact exceptions are not a blanket 40mm contract"
+  ],
+  "numerical_thresholds": "numerical_thresholds.json",
+  "numerical_threshold_values": {
+    "20": {
+      "P": {
+        "sigma_untrended_vector_rms": 7.888307701332878e-17,
+        "maximum_calibration_drift": 1.171047235860879e-16,
+        "fixed_gate": 0.0001,
+        "formula_candidate": 0.0001,
+        "fixed_gate_passed": true,
+        "scope": "Four registered cases; no probabilistic confidence claim"
+      },
+      "H": {
+        "sigma_untrended_vector_rms": 6.382364270049632e-13,
+        "maximum_calibration_drift": 1.0630726034777203e-12,
+        "fixed_gate": 1e-05,
+        "formula_candidate": 1e-05,
+        "fixed_gate_passed": true,
+        "scope": "Four registered cases; no probabilistic confidence claim"
+      }
+    },
+    "60": {
+      "P": {
+        "sigma_untrended_vector_rms": 1.324366132939913e-16,
+        "maximum_calibration_drift": 2.7275360693011656e-16,
+        "fixed_gate": 0.0003,
+        "formula_candidate": 0.0003,
+        "fixed_gate_passed": true,
+        "scope": "Four registered cases; no probabilistic confidence claim"
+      },
+      "H": {
+        "sigma_untrended_vector_rms": 1.1802675866788615e-12,
+        "maximum_calibration_drift": 1.5189718382060592e-12,
+        "fixed_gate": 3e-05,
+        "formula_candidate": 3e-05,
+        "fixed_gate_passed": true,
+        "scope": "Four registered cases; no probabilistic confidence claim"
+      }
+    }
+  },
+  "implementation_sha256": "f96aaf47fa9b72c7d6aa5edc9e9ea9dc81858cd2319fd0e4009130aaf1e53fae"
+}

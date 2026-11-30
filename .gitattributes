@@ -127,3 +127,13 @@ output/fpmfc/system_capture/S03/versions/** -text whitespace=cr-at-eol,-blank-at
 output/fpmfc/system_capture/S03/*.log -text whitespace=cr-at-eol,-blank-at-eof
 output/fpmfc/system_capture/S03/report.md -text whitespace=cr-at-eol,-blank-at-eof
 paper/review-traces/experiment-result-to-claim/** -text whitespace=cr-at-eol,-blank-at-eof
+
+# G0 byte-identical snapshot, committed on the isolated G1 branch only.
+MASTER_EXECUTION_PLAN.md -text
+v6_mujoco/mission_audit/** -text
+tests/test_s03r0_*.py -text
+tools/run_s03r0.ps1 -text
+output/fpmfc/system_capture/S03R0/**/*.npz filter=lfs diff=lfs merge=lfs -text
+# G1 additions keep exact checkout-byte identities.
+output/g1_interface_sync/** -text
+tools/g1_*.py -text
