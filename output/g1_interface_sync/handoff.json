@@ -1,0 +1,32 @@
+{
+  "schema": "G1_admission_handoff_v1",
+  "phase": "G1",
+  "status": "NOT_ADMITTED",
+  "route_from_G0": "B",
+  "baseline_commit": "6415dec0a948e9f5c1e6f6b9deccba31cad16add",
+  "branch": "codex/system-g1-physical-interface-sync",
+  "failure_code": "WELD_SITE_GEOMETRY_CHANGE_AUTHORIZATION_REQUIRED",
+  "authorization_reference": {
+    "file": "G1_EXECUTION_BRIEF.md",
+    "sections": ["G1.3", "5.2"]
+  },
+  "minimum_counterexample": {
+    "evidence": "latch_consistency.json",
+    "model": "models/flexiv_rizon4s_n206_tool_scene.xml",
+    "scenario": "Exact physical pad-to-plate mating derived from the XML poses",
+    "old_weld_translation_residual_m": 0.00007089381532786788,
+    "old_weld_rotation_residual_rad": 0.000028770943741553347
+  },
+  "owner_decision_required": {
+    "scope": "Authorize a separately fingerprinted G1 candidate model with a physical-face weld reference",
+    "candidate_robot_site": "postgrasp_physical_latch_site",
+    "robot_site_definition": "Rigid-tool site at the positive-Z face center and orientation of gripper_contact_pad",
+    "equality_field_to_redirect": "postgrasp_latch.site1",
+    "target_site": "target_grasp_site",
+    "validation_before_dynamic_trials": "Verify exact physical mating maps the two compiled weld sites to the same pose and compare frozen physical parameters against the G0 baseline"
+  },
+  "report": "report.md",
+  "qualification": "qualification.json",
+  "completion_audit": "completion_audit.json",
+  "next_stage_admission": "NOT_ADMITTED"
+}
