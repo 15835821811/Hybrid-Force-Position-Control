@@ -8,8 +8,12 @@ from v6_mujoco.geometry_capture.design import from_xml
 from v6_mujoco.end_to_end_capture.adapter import initialize
 from v6_mujoco.postgrasp.physics import joint_slices, body_jacobian
 
-def compile_known(prior,solver_tolerance=None):
-    root=ET.fromstring((PROJECT_ROOT/'models/flexiv_rizon4s_n206_tool_scene.xml').read_text(encoding='utf-8'))
+def compile_known(prior,solver_tolerance=None,*,physical_interface=False):
+    source=PROJECT_ROOT/'models/flexiv_rizon4s_n206_tool_scene.xml'
+    if physical_interface:
+        from .physical_interface import PHYSICAL_SCENE
+        source=PHYSICAL_SCENE
+    root=ET.fromstring(source.read_text(encoding='utf-8'))
     inertial=root.find('.//body[@name="tumbling_target"]/inertial')
     inertial.attrib.clear()
     I=np.asarray(prior['inertia_com_kg_m2'])

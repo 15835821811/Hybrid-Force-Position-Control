@@ -59,9 +59,10 @@ class FeasibleController(Controller):
         super().__init__(prior,cfg);self.method=cfg.get('method','B1');self.predictor=None;self.progress_log=[]
         old=self.hqp
         self.hqp=DiagnosticHQP(self.spec,self.model,old.pairs,self.shape,controller_config=old.fpmfc_config,constraint_config=old.config)
+        self.hqp.task_site=old.task_site
         self.hqp.use_measured_drift=cfg['measured_drift']
         if self.method!='B0':
-            self.state_filter=TimedEstimator(cfg);self.reference=ShapedReference(self.model,self.data,cfg)
+            self.state_filter=TimedEstimator(cfg);self.reference=ShapedReference(self.model,self.data,cfg,self.interface)
             self.hqp.use_margins=True
         if self.method=='B1':
             from .progress_governor import ProgressGovernor

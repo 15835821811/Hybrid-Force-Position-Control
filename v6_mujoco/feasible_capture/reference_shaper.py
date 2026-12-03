@@ -13,9 +13,9 @@ class ShapedReference(RelativeReference):
     Translation has exact constant-jerk integration. Rotation uses a midpoint
     Lie increment, with O(dt^3) local error; this is a numerical approximation.
     """
-    def __init__(self,m,d,cfg):
+    def __init__(self,m,d,cfg,physical_interface=None):
         self.raw=None;self.shaped=None;self.cfg=cfg;self.target_a=np.zeros(3);self.target_alpha=np.zeros(3)
-        super().__init__(m,d,cfg['template_duration_s'])
+        super().__init__(m,d,cfg['template_duration_s'],physical_interface)
         self.tau=cfg['n209']['progress_tau_s'];self.demand=self.max_rate
     @property
     def estimate(self):return self.shaped
@@ -46,8 +46,13 @@ class ShapedReference(RelativeReference):
         self.progress=min(8.,self.progress+integral)
     def sample(self,t):
         r=super().sample(t)
-        if self.cfg.get('shape_reference',False) and self.shaped is not None:
+        if self.physical_interface is None and self.cfg.get('shape_reference',False) and self.shaped is not None:
             offset=r.position_world_m-self.shaped.p
             r=replace(r,linear_acceleration_world_m_s2=r.linear_acceleration_world_m_s2+self.target_a+np.cross(self.target_alpha,offset),
                       angular_acceleration_world_rad_s2=r.angular_acceleration_world_rad_s2+self.target_alpha)
         return r
+
+    def target_accelerations(self,e):
+        if self.cfg.get('shape_reference',False):
+            return self.target_a,self.target_alpha
+        return super().target_accelerations(e)

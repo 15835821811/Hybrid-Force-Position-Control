@@ -4,8 +4,8 @@ import mujoco
 from v6_mujoco.model import site_id
 from v6_mujoco.postgrasp.physics import body_jacobian
 
-def impact_proxy(m,d):
-    tool=site_id(m,'postgrasp_tool_interface');grasp=site_id(m,'target_grasp_site')
+def impact_proxy(m,d,tool=None):
+    tool=site_id(m,'postgrasp_tool_interface') if tool is None else tool;grasp=site_id(m,'target_grasp_site')
     Je=body_jacobian(m,d,int(m.site_bodyid[tool]),d.site_xpos[tool]);Jg=body_jacobian(m,d,int(m.site_bodyid[grasp]),d.site_xpos[grasp]);J=Je[:3]-Jg[:3];n=d.site_xmat[grasp].reshape(3,3)[:,2]
     M=np.zeros((m.nv,m.nv));mujoco.mj_fullM(m,M,d.qM);j=n@J
     mass=1/float(j@np.linalg.solve(M,j));speed=float(j@d.qvel)

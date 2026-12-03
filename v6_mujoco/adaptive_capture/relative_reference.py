@@ -5,8 +5,9 @@ from .contracts import StateEstimate
 from v6_mujoco.geometry_capture.reference import Reference
 
 class RelativeReference:
-    def __init__(self,m,d,duration=8.):
-        self.nominal=Reference(m,d,'standard_C1');self.progress=0.;self.max_rate=8./duration;self.rate=self.max_rate;self.accel=0.;self.estimate=None
+    def __init__(self,m,d,duration=8.,physical_interface=None):
+        self.nominal=Reference(m,d,'standard_C1',physical_interface);self.progress=0.;self.max_rate=8./duration;self.rate=self.max_rate;self.accel=0.;self.estimate=None
+        self.physical_interface=physical_interface
         # Three positive first-order filters: rate remains in [0,max_rate].
         # Exact ZOH propagation is C2 in rate across demand changes, without
         # clipping an inconsistent acceleration at either rate boundary.
@@ -29,9 +30,17 @@ class RelativeReference:
         wr=C@(r.angular_velocity_world_rad_s-wn)
         ar=C@(r.linear_acceleration_world_m_s2-2*np.cross(wn,r.linear_velocity_world_m_s-vn)+np.cross(wn,np.cross(wn,r.position_world_m-pn)))
         alphar=C@(r.angular_acceleration_world_rad_s2-np.cross(wn,r.angular_velocity_world_rad_s-wn))
+        a=np.cross(e.w,np.cross(e.w,offset))+2*rate*np.cross(e.w,vr)+rate**2*ar+acc*vr
+        alpha=rate*np.cross(e.w,wr)+rate**2*alphar+acc*wr
+        if self.physical_interface is not None:
+            target_a,target_alpha=self.target_accelerations(e)
+            a=a+target_a+np.cross(target_alpha,offset)
+            alpha=alpha+target_alpha
         return replace(r,position_world_m=e.p+offset,rotation_world=C@r.rotation_world,
             linear_velocity_world_m_s=e.v+np.cross(e.w,offset)+rate*vr,
             angular_velocity_world_rad_s=e.w+rate*wr,
-            linear_acceleration_world_m_s2=np.cross(e.w,np.cross(e.w,offset))+2*rate*np.cross(e.w,vr)+rate**2*ar+acc*vr,
-            angular_acceleration_world_rad_s2=rate*np.cross(e.w,wr)+rate**2*alphar+acc*wr,
+            linear_acceleration_world_m_s2=a,angular_acceleration_world_rad_s2=alpha,
             arm_angle_velocity_rad_s=r.arm_angle_velocity_rad_s*rate)
+
+    def target_accelerations(self,e):
+        return getattr(e,'a',np.zeros(3)),getattr(e,'alpha',np.zeros(3))

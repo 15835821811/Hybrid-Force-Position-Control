@@ -181,8 +181,8 @@ class FPMFCHQP(HierarchicalVelocityQP):
         jacobian_position, jacobian_rotation = self.task_jacobians(data, mapping)
         base_map = mapping[self.base_dof_slice, :]
 
-        position = np.asarray(data.site_xpos[self.flange_site]).copy()
-        rotation = np.asarray(data.site_xmat[self.flange_site]).reshape(3, 3).copy()
+        position = np.asarray(data.site_xpos[self.task_site]).copy()
+        rotation = np.asarray(data.site_xmat[self.task_site]).reshape(3, 3).copy()
         position_error = np.asarray(target_position, dtype=np.float64) - position
         orientation_error = rotation_error_vector_world(target_rotation, rotation)
         velocity_command = _clip_norm(

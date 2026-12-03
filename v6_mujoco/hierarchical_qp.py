@@ -211,6 +211,7 @@ class HierarchicalVelocityQP:
         self.qpos_ids, self.dof_ids = spec.joint_addresses(model)
         _, self.base_dof_slice = spec.base_slices(model)
         self.flange_site = site_id(model, "flange_site")
+        self.task_site = self.flange_site
         self.previous_velocity = np.zeros(7)
         self.previous_acceleration = np.zeros(7)
         self.last_velocity_lower = np.zeros(7)
@@ -251,7 +252,7 @@ class HierarchicalVelocityQP:
     def task_jacobians(self, data: mujoco.MjData, mapping: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         position = np.zeros((3, self.model.nv))
         rotation = np.zeros((3, self.model.nv))
-        mujoco.mj_jacSite(self.model, data, position, rotation, self.flange_site)
+        mujoco.mj_jacSite(self.model, data, position, rotation, self.task_site)
         return position @ mapping, rotation @ mapping
 
     def _point_jacobian(self, data: mujoco.MjData, body: int, point: np.ndarray, output: np.ndarray) -> None:
@@ -465,8 +466,8 @@ class HierarchicalVelocityQP:
         cfg = self.config
         mapping, reaction_residual = self.reaction_velocity_map(data)
         jacobian, rotation_jacobian = self.task_jacobians(data, mapping)
-        position = np.asarray(data.site_xpos[self.flange_site]).copy()
-        rotation = np.asarray(data.site_xmat[self.flange_site]).reshape(3, 3).copy()
+        position = np.asarray(data.site_xpos[self.task_site]).copy()
+        rotation = np.asarray(data.site_xmat[self.task_site]).reshape(3, 3).copy()
         position_error = np.asarray(target_position) - position
         orientation_error = rotation_error_vector_world(target_rotation, rotation)
         velocity_command = _clip_norm(np.asarray(target_velocity) + cfg.position_gain * position_error, cfg.linear_speed_limit_m_s)

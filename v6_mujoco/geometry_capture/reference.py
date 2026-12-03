@@ -22,10 +22,21 @@ def shape_model(m,d):
     c=preconfig()['shape'];return ArmShapeKinematics(default_model_spec(),m,d,shoulder_joint=c['shoulder_joint'],elbow_joint=c['elbow_joint'],wrist_joint=c['wrist_joint'],singularity_margin=c['singularity_margin'])
 
 class Reference:
-    def __init__(self,m,d,name='standard_C1'):
-        p,R,v,w,a,alpha=flange_jet(m,d,8.);F=siteT(m,d,'flange_site');self.name=name
-        self.base=ContactHandoffTrajectory(F[:3,3],p,F[:3,:3],R,shape_model(m,d).sample(d).angle_rad,read(C1/'pairing_manifest.json')['source_candidate']['terminal_arm_angle_rad'],8.,v,a,w,alpha)
+    def __init__(self,m,d,name='standard_C1',physical_interface=None):
+        self.name=name
         self.target=target_from_config(preconfig())
+        if physical_interface is None:
+            p,R,v,w,a,alpha=flange_jet(m,d,8.)
+            start=siteT(m,d,'flange_site')
+        else:
+            from v6_mujoco.adaptive_capture.physical_interface import PHYSICAL_SITE, transport_point
+            end=self.target.sample(8.)
+            p,R=physical_interface.target_pose(end.center_position_world_m,end.center_rotation_world)
+            w=end.angular_velocity_world_rad_s
+            alpha=np.zeros(3)
+            v,a=transport_point(end.center_linear_velocity_world_m_s,w,np.zeros(3),alpha,p-end.center_position_world_m)
+            start=siteT(m,d,PHYSICAL_SITE)
+        self.base=ContactHandoffTrajectory(start[:3,3],p,start[:3,:3],R,shape_model(m,d).sample(d).angle_rad,read(C1/'pairing_manifest.json')['source_candidate']['terminal_arm_angle_rad'],8.,v,a,w,alpha)
     def sample(self,t):
         r=self.base.sample(t)
         if self.name=='standard_C1' or t<=6:return r
