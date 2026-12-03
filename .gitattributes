@@ -137,3 +137,10 @@ output/fpmfc/system_capture/S03R0/**/*.npz filter=lfs diff=lfs merge=lfs -text
 # G1 additions keep exact checkout-byte identities.
 output/g1_interface_sync/** -text
 tools/g1_*.py -text
+
+# G1 candidate evidence is content addressed, including the original raw journals.
+models/flexiv_rizon4s_n206_g1_physical_latch_scene.xml -text
+output/g1_weld_candidate/** -text whitespace=cr-at-eol,-blank-at-eof
+output/g1_weld_candidate/**/*.npz filter=lfs diff=lfs merge=lfs -text
+output/g1_weld_candidate/**/*.gz filter=lfs diff=lfs merge=lfs -text
+output/g1_weld_candidate/figures/*.svg whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

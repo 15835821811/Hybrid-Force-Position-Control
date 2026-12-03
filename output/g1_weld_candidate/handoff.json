@@ -1,0 +1,80 @@
+{
+  "phase": "G1",
+  "status": "FAIL",
+  "software_audit": "PARTIAL",
+  "G2_admission": "NOT_ADMITTED",
+  "completion_scope": "bounded authorized weld-only candidate, actual paired regression and independent evaluation",
+  "M0": {
+    "id": "0b66c74eee5aeb364a16e6b733e9d3c6467fe9b7315baadbce1b8376e04ffc15",
+    "scene": "models/flexiv_rizon4s_n206_tool_scene.xml",
+    "sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6"
+  },
+  "M1": {
+    "id": "3d0d647ccd3be423c033b9d94b252ee7f925f4154d0888b68a3bfc8e0a653e53",
+    "scene": "models/flexiv_rizon4s_n206_g1_physical_latch_scene.xml",
+    "sha256": "1f8b96f1717ac8209112956aefa48415bcaed1474245efb20fddd1fb85106725"
+  },
+  "completed": [
+    "before and after 27-item traceable acceptance",
+    "static and compiled checks",
+    "three identified closed-loop attempts",
+    "actuator and decision replay",
+    "independent truth analysis"
+  ],
+  "pending": [
+    "full G1 qualification",
+    "60 s closed-loop hold",
+    "G2 through G7",
+    "master plan ratification"
+  ],
+  "evidence_gaps": [
+    {
+      "case": "S02_E0_C2",
+      "codes": [
+        "PHYSICAL_40MS_SYNC_FAILED",
+        "MOMENTUM_OR_NUMERICS_FAILED",
+        "LATCH_WINDOW_OR_CONTINUITY",
+        "SAFETY_GATE_FAILURE",
+        "POST20_SCOPE_OR_GATES",
+        "INDEPENDENT_REPLAY_FAILURE"
+      ]
+    },
+    {
+      "case": "N209_R01",
+      "codes": [
+        "PHYSICAL_40MS_SYNC_FAILED",
+        "MOMENTUM_OR_NUMERICS_FAILED",
+        "LATCH_WINDOW_OR_CONTINUITY",
+        "SAFETY_GATE_FAILURE",
+        "POST20_SCOPE_OR_GATES"
+      ]
+    },
+    {
+      "case": "N209_R04",
+      "codes": [
+        "NO_VERIFIED_CONTROL",
+        "LATCH_WINDOW_OR_CONTINUITY",
+        "POST20_SCOPE_OR_GATES"
+      ]
+    }
+  ],
+  "remaining_budget": {
+    "physics_steps": 706583,
+    "formal_attempts": 3,
+    "static_local_diagnostics": 14,
+    "cpu_s": 20109.65625,
+    "wall_s": 19479.008702993393
+  },
+  "first_unclosed_gate": "PHYSICAL_40MS_SYNC_FAILED",
+  "only_next_phase": "G1 follow-up pending scoped owner decision",
+  "next_action": "待授权后，单独修订在线控制接口与捕获门的实体面映射，再按原四项门限验证两条名义轨迹及 H1",
+  "scope_for_current_round": "read-only evidence handling and preserve M0/M1 data",
+  "permissions_still_required": [
+    "online physical control task, reference and gate changes",
+    "solver or safety gate changes"
+  ],
+  "report": "report.md",
+  "qualification": "qualification.json",
+  "reproduction": "REPRODUCE.md",
+  "resume": "Verify operation result receipts and actual process state; keep any stopped prefix and its original attempt count."
+}

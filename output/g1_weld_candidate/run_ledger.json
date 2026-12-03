@@ -1,0 +1,249 @@
+{
+  "operation_records": [
+    {
+      "name": "01_static_geometry",
+      "kind": "static",
+      "command": "python -m tools.g1_candidate_model prepare",
+      "static_local": true,
+      "exit_code": 1,
+      "error": "AssertionError('nbuffer')",
+      "steps": {},
+      "cpu_s": 0.03125,
+      "wall_s": 0.04068500001449138
+    },
+    {
+      "name": "02_static_audit_revision",
+      "kind": "static",
+      "command": "python -m tools.g1_candidate_model verify-static",
+      "static_local": true,
+      "exit_code": 0,
+      "error": null,
+      "steps": {},
+      "cpu_s": 0.25,
+      "wall_s": 0.4304804999846965
+    },
+    {
+      "name": "03_unlatch_equivalence",
+      "kind": "unlatched",
+      "command": "python -m tools.g1_candidate_model equivalence",
+      "static_local": false,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "unlatched": 23838
+      },
+      "cpu_s": 14.484375,
+      "wall_s": 14.622444799984805
+    },
+    {
+      "name": "04_kinematics_and_local",
+      "kind": "local",
+      "command": "python -m tools.g1_candidate_validation",
+      "static_local": true,
+      "exit_code": 1,
+      "error": "AssertionError()",
+      "steps": {
+        "local": 1
+      },
+      "cpu_s": 0.140625,
+      "wall_s": 0.13058690004982054
+    },
+    {
+      "name": "05_local_stop_reproduction",
+      "kind": "local",
+      "command": "diagnostic Original local scenario with per-step name logging",
+      "static_local": true,
+      "exit_code": 1,
+      "error": "AssertionError()",
+      "steps": {
+        "local": 1
+      },
+      "cpu_s": 0.03125,
+      "wall_s": 0.03714389994274825
+    },
+    {
+      "name": "06_kinematics_and_local_with_stop_evidence",
+      "kind": "local",
+      "command": "python -m tools.g1_candidate_validation",
+      "static_local": true,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "local": 3
+      },
+      "cpu_s": 0.21875,
+      "wall_s": 0.2191984000382945
+    },
+    {
+      "name": "07_bound_site_index_audit",
+      "kind": "static",
+      "command": "python -m tools.g1_index_compatibility verify-index",
+      "static_local": true,
+      "exit_code": 0,
+      "error": null,
+      "steps": {},
+      "cpu_s": 0.109375,
+      "wall_s": 0.11652459995821118
+    },
+    {
+      "name": "decision_S02_E0_C2",
+      "kind": "decision",
+      "command": "python -m tools.g1_candidate_run replay S02_E0_C2",
+      "static_local": false,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "prediction": 39460
+      },
+      "cpu_s": 330.734375,
+      "wall_s": 334.7255397000117
+    },
+    {
+      "name": "dual_N209_R01",
+      "kind": "dual",
+      "command": "python -m tools.g1_candidate_run replay N209_R01",
+      "static_local": false,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "actuator": 3996,
+        "prediction": 39860
+      },
+      "cpu_s": 193.921875,
+      "wall_s": 196.4371069999179
+    },
+    {
+      "name": "dual_N209_R04",
+      "kind": "dual",
+      "command": "python -m tools.g1_candidate_run replay N209_R04",
+      "static_local": false,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "actuator": 3970,
+        "prediction": 39560
+      },
+      "cpu_s": 183.5,
+      "wall_s": 185.74650340003427
+    },
+    {
+      "name": "independent_audit_N209_R01",
+      "kind": "actuator",
+      "command": "python -m tools.g1_physics_audit N209_R01",
+      "static_local": false,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "actuator": 3996
+      },
+      "cpu_s": 9.421875,
+      "wall_s": 9.589874199940823
+    },
+    {
+      "name": "independent_audit_N209_R04",
+      "kind": "actuator",
+      "command": "python -m tools.g1_physics_audit N209_R04",
+      "static_local": false,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "actuator": 3970
+      },
+      "cpu_s": 9.671875,
+      "wall_s": 9.75983710004948
+    },
+    {
+      "name": "independent_audit_S02_E0_C2",
+      "kind": "actuator",
+      "command": "python -m tools.g1_physics_audit S02_E0_C2",
+      "static_local": false,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "actuator": 3958
+      },
+      "cpu_s": 9.390625,
+      "wall_s": 9.558423599926755
+    },
+    {
+      "name": "run_N209_R01",
+      "kind": "formal",
+      "command": "python -m tools.g1_candidate_run run N209_R01",
+      "static_local": false,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "formal": 3996,
+        "prediction": 39860
+      },
+      "cpu_s": 214.8125,
+      "wall_s": 217.01659970008768
+    },
+    {
+      "name": "run_N209_R04",
+      "kind": "formal",
+      "command": "python -m tools.g1_candidate_run run N209_R04",
+      "static_local": false,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "formal": 3970,
+        "prediction": 39560
+      },
+      "cpu_s": 207.703125,
+      "wall_s": 209.54195550002623
+    },
+    {
+      "name": "run_S02_E0_C2",
+      "kind": "formal",
+      "command": "python -m tools.g1_candidate_run run S02_E0_C2",
+      "static_local": false,
+      "exit_code": 0,
+      "error": null,
+      "steps": {
+        "formal": 3958,
+        "prediction": 39460
+      },
+      "cpu_s": 315.921875,
+      "wall_s": 319.4294040000532
+    }
+  ],
+  "operations_recorded": 16,
+  "steps": {
+    "unlatched": 23838,
+    "local": 5,
+    "prediction": 237760,
+    "actuator": 19890,
+    "formal": 11924
+  },
+  "total_physics_steps": 293417,
+  "registered_limits": {
+    "physics_steps": 1000000,
+    "formal_attempts": 6,
+    "static_local_diagnostics": 20,
+    "implementation_versions": 2,
+    "implementation_retries": 1,
+    "cpu_s": 21600,
+    "wall_s": 21600
+  },
+  "formal_attempts": 3,
+  "static_local_operations": 6,
+  "science_candidates": 1,
+  "formal_implementation_versions": 2,
+  "additional_formal_retries": 0,
+  "operation_process_cpu_s": 1490.34375,
+  "timing_scope": "Process CPU for registered physical, replay and diagnostic operations; orchestration and export are included in elapsed wall time.",
+  "elapsed_wall_s_through_closeout": 2120.991297006607,
+  "remaining": {
+    "physics_steps": 706583,
+    "formal_attempts": 3,
+    "static_local_diagnostics": 14,
+    "cpu_s": 20109.65625,
+    "wall_s": 19479.008702993393
+  },
+  "campaign_invocation": ".\\tools\\run_s03r0.ps1 -m tools.g1_candidate_run campaign",
+  "campaign_v1_process_exit_code": 1,
+  "campaign_v1_stop_location": "H1 output directory reservation before plant construction",
+  "campaign_v1_stop_receipt": "h1_deferred_v1/deferred_before_dynamics.json",
+  "H1_implementation_v2_invocation": ".\\tools\\run_s03r0.ps1 -m tools.g1_index_compatibility run-h1"
+}

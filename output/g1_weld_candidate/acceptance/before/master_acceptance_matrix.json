@@ -1,0 +1,1583 @@
+{
+  "snapshot": "before",
+  "plan_status": "FROZEN_CANDIDATE_V1",
+  "plan_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+  "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+  "items": [
+    {
+      "item_id": "01",
+      "original_text": "自由漂浮模型、零外力与 7 关节执行器物理边界核验（G0）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        532,
+        532
+      ],
+      "criterion": "自由漂浮模型、零外力与 7 关节执行器物理边界核验（G0）",
+      "scope": "G0 存档物理边界与三条轨迹",
+      "status": "PASS",
+      "observed_value": {
+        "base_kg": 500,
+        "free_joints": [
+          "base_free_joint",
+          "target_free_joint"
+        ],
+        "actuators": 7,
+        "external_force_violations": {
+          "S02_E0_C2": 0,
+          "N209_R01": 0,
+          "N209_R04": 0
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/frame_contract.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/completion_audit.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/frame_contract.json",
+          "sha256": "a17cb0a0d5d93afe8c20be18996621af407e3d6525aba3f5d7051a40b67c06d7"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/completion_audit.json",
+          "sha256": "cb8caa157af460e3987d77d558e3f38f549fdab514454e8a9c40101436687192"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [],
+      "blocking_dependency": null,
+      "next_action": "随候选编译与重放复核",
+      "reason_code": null,
+      "master_checkmark_supported": true
+    },
+    {
+      "item_id": "02",
+      "original_text": "统一坐标系（$W, B, E, G, T$）、工具偏置、运输速度与运动同步契约冻结（G0）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        533,
+        533
+      ],
+      "criterion": "统一坐标系（$W, B, E, G, T$）、工具偏置、运输速度与运动同步契约冻结（G0）",
+      "scope": "G0 坐标契约与 G1 实体配合",
+      "status": "PARTIAL",
+      "observed_value": {
+        "coordinates_recorded": true,
+        "old_weld_translation_m": 7.089381532786788e-05
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/frame_contract.md",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/frame_contract.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/frame_contract.md",
+          "sha256": "819938e95053edf901638e52e867ddaf3a61cef5c0c2758d9f190dcbead9d06e"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/frame_contract.json",
+          "sha256": "f16e661fa55027685af5bef4e0137594ed8ace5e823ec36b39854c27187ece49"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json",
+          "sha256": "ec7a6ac16f1244ef496464c78d17c7d84ca09f15806f2e8cb86271c84f3f9882"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "项目负责人对总纲及配合契约的正式冻结"
+      ],
+      "blocking_dependency": "G1 接口一致性",
+      "next_action": "核验候选锁紧站点与实体几何",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "03",
+      "original_text": "相对消旋、组合体保持及经底噪标定的 G5 门限契约冻结（G0）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        534,
+        534
+      ],
+      "criterion": "相对消旋、组合体保持及经底噪标定的 G5 门限契约冻结（G0）",
+      "scope": "G0 四组 20/60 s 数值标定及保持候选门限",
+      "status": "PARTIAL",
+      "observed_value": {
+        "20": {
+          "P": {
+            "sigma_untrended_vector_rms": 7.888307701332878e-17,
+            "maximum_calibration_drift": 1.171047235860879e-16,
+            "fixed_gate": 0.0001,
+            "formula_candidate": 0.0001,
+            "fixed_gate_passed": true,
+            "scope": "Four registered cases; no probabilistic confidence claim"
+          },
+          "H": {
+            "sigma_untrended_vector_rms": 6.382364270049632e-13,
+            "maximum_calibration_drift": 1.0630726034777203e-12,
+            "fixed_gate": 1e-05,
+            "formula_candidate": 1e-05,
+            "fixed_gate_passed": true,
+            "scope": "Four registered cases; no probabilistic confidence claim"
+          }
+        },
+        "60": {
+          "P": {
+            "sigma_untrended_vector_rms": 1.324366132939913e-16,
+            "maximum_calibration_drift": 2.7275360693011656e-16,
+            "fixed_gate": 0.0003,
+            "formula_candidate": 0.0003,
+            "fixed_gate_passed": true,
+            "scope": "Four registered cases; no probabilistic confidence claim"
+          },
+          "H": {
+            "sigma_untrended_vector_rms": 1.1802675866788615e-12,
+            "maximum_calibration_drift": 1.5189718382060592e-12,
+            "fixed_gate": 3e-05,
+            "formula_candidate": 3e-05,
+            "fixed_gate_passed": true,
+            "scope": "Four registered cases; no probabilistic confidence claim"
+          }
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/mission_contract.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/numerical_thresholds.json"
+      ],
+      "run_id": [
+        "nominal_free",
+        "H1_free",
+        "nominal_welded",
+        "H1_welded"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/mission_contract.json",
+          "sha256": "63615e1fb701c276989ee0ce2b4e4e8c6a09dade77fd908655e71c5f2f6a7d1f"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/numerical_thresholds.json",
+          "sha256": "d01ad5f1deaf08127eb819a7216f456fa3cd8713d88986434c52aca196845b2e"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "G5 契约正式冻结及闭环用途确认"
+      ],
+      "blocking_dependency": "G5 阶段准入",
+      "next_action": "保留门限与校准的适用域",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "04",
+      "original_text": "真实抓捕接口位置同步达标（$\\le 0.1\\text{ mm}$，连续 $40\\text{ ms}$，G1）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        537,
+        537
+      ],
+      "criterion": "真实抓捕接口位置同步达标（$\\le 0.1\\text{ mm}$，连续 $40\\text{ ms}$，G1）",
+      "scope": "三条历史轨迹实体面 40 ms 的单项结果",
+      "status": "PARTIAL",
+      "observed_value": {
+        "limit": 0.0001,
+        "unit": "m",
+        "scenarios": {
+          "S02_E0_C2": {
+            "value": 0.00012676574199773315,
+            "unit": "m",
+            "status": "FAIL"
+          },
+          "N209_R01": {
+            "value": 0.00011687182251151681,
+            "unit": "m",
+            "status": "FAIL"
+          },
+          "N209_R04": {
+            "value": 9.35809265120173e-05,
+            "unit": "m",
+            "status": "PASS"
+          }
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/capture_truth_metrics.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/capture_truth_metrics.json",
+          "sha256": "e4defe29beafba96f044eb8472521fe79dbbcd00d7f8a206284dcd9d1a170453"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json",
+          "sha256": "ec7a6ac16f1244ef496464c78d17c7d84ca09f15806f2e8cb86271c84f3f9882"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "原 G1 完整任务资格"
+      ],
+      "blocking_dependency": "实体面四项联合达标及 G1 完整资格",
+      "next_action": "用同窗独立复算候选轨迹",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "05",
+      "original_text": "真实抓捕接口姿态同步达标（$\\le 0.05^\\circ$，连续 $40\\text{ ms}$，G1）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        538,
+        538
+      ],
+      "criterion": "真实抓捕接口姿态同步达标（$\\le 0.05^\\circ$，连续 $40\\text{ ms}$，G1）",
+      "scope": "三条历史轨迹实体面 40 ms 的单项结果",
+      "status": "PARTIAL",
+      "observed_value": {
+        "limit": 0.0008726646259971648,
+        "unit": "rad",
+        "scenarios": {
+          "S02_E0_C2": {
+            "value": 0.00014859688770606892,
+            "unit": "rad",
+            "status": "PASS"
+          },
+          "N209_R01": {
+            "value": 0.00011205692228044039,
+            "unit": "rad",
+            "status": "PASS"
+          },
+          "N209_R04": {
+            "value": 0.000105476699456217,
+            "unit": "rad",
+            "status": "PASS"
+          }
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/capture_truth_metrics.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/capture_truth_metrics.json",
+          "sha256": "e4defe29beafba96f044eb8472521fe79dbbcd00d7f8a206284dcd9d1a170453"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json",
+          "sha256": "ec7a6ac16f1244ef496464c78d17c7d84ca09f15806f2e8cb86271c84f3f9882"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "原 G1 完整任务资格"
+      ],
+      "blocking_dependency": "实体面四项联合达标及 G1 完整资格",
+      "next_action": "用同窗独立复算候选轨迹",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "06",
+      "original_text": "真实抓捕接口线速度同步达标（$\\le 1.0\\text{ mm/s}$，连续 $40\\text{ ms}$，G1）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        539,
+        539
+      ],
+      "criterion": "真实抓捕接口线速度同步达标（$\\le 1.0\\text{ mm/s}$，连续 $40\\text{ ms}$，G1）",
+      "scope": "三条历史轨迹实体面 40 ms 的单项结果",
+      "status": "PARTIAL",
+      "observed_value": {
+        "limit": 0.001,
+        "unit": "m/s",
+        "scenarios": {
+          "S02_E0_C2": {
+            "value": 0.00026899638997388454,
+            "unit": "m/s",
+            "status": "PASS"
+          },
+          "N209_R01": {
+            "value": 0.0002648185709125417,
+            "unit": "m/s",
+            "status": "PASS"
+          },
+          "N209_R04": {
+            "value": 0.00027207502905453134,
+            "unit": "m/s",
+            "status": "PASS"
+          }
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/capture_truth_metrics.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/capture_truth_metrics.json",
+          "sha256": "e4defe29beafba96f044eb8472521fe79dbbcd00d7f8a206284dcd9d1a170453"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json",
+          "sha256": "ec7a6ac16f1244ef496464c78d17c7d84ca09f15806f2e8cb86271c84f3f9882"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "原 G1 完整任务资格"
+      ],
+      "blocking_dependency": "实体面四项联合达标及 G1 完整资格",
+      "next_action": "用同窗独立复算候选轨迹",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "07",
+      "original_text": "真实抓捕接口角速度同步达标（$\\le 0.2^\\circ/\\text{s}$，连续 $40\\text{ ms}$，G1）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        540,
+        540
+      ],
+      "criterion": "真实抓捕接口角速度同步达标（$\\le 0.2^\\circ/\\text{s}$，连续 $40\\text{ ms}$，G1）",
+      "scope": "三条历史轨迹实体面 40 ms 的单项结果",
+      "status": "PARTIAL",
+      "observed_value": {
+        "limit": 0.003490658503988659,
+        "unit": "rad/s",
+        "scenarios": {
+          "S02_E0_C2": {
+            "value": 0.0034573350882010205,
+            "unit": "rad/s",
+            "status": "PASS"
+          },
+          "N209_R01": {
+            "value": 0.0025617673815912178,
+            "unit": "rad/s",
+            "status": "PASS"
+          },
+          "N209_R04": {
+            "value": 0.0027453179745821708,
+            "unit": "rad/s",
+            "status": "PASS"
+          }
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/capture_truth_metrics.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/capture_truth_metrics.json",
+          "sha256": "e4defe29beafba96f044eb8472521fe79dbbcd00d7f8a206284dcd9d1a170453"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json",
+          "sha256": "ec7a6ac16f1244ef496464c78d17c7d84ca09f15806f2e8cb86271c84f3f9882"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "原 G1 完整任务资格"
+      ],
+      "blocking_dependency": "实体面四项联合达标及 G1 完整资格",
+      "next_action": "用同窗独立复算候选轨迹",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "08",
+      "original_text": "H2 等困难翻滚场景下的有限时间动态可行捕获通过（G2 / `S03R1`）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        541,
+        541
+      ],
+      "criterion": "H2 等困难翻滚场景下的有限时间动态可行捕获通过（G2 / `S03R1`）",
+      "scope": "S03 H2 理想域已执行前缀",
+      "status": "FAIL",
+      "observed_value": {
+        "B01": "NO_VERIFIED_CONTROL at 5.900 s",
+        "P02": "PREDICTION_REJECTED at 6.440 s",
+        "P03": "PREDICTION_REJECTED at 6.440 s"
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/report.md",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/qualification.json"
+      ],
+      "run_id": [
+        "B01",
+        "P02",
+        "P03"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/report.md",
+          "sha256": "b1bc30808661489b6df22858e0716720485df38f2be1e0b38389ffc5d4a7c350"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/qualification.json",
+          "sha256": "c3152ec7b40f6c1d5cdf51ec8a14922c17b9c02df23f3d2f6d10fb90ca9f722f"
+        }
+      ],
+      "evidence_level": "已读取历史资格与记录",
+      "missing_evidence": [
+        "S03R1 的 H2 合格捕获"
+      ],
+      "blocking_dependency": "G1 科学准入",
+      "next_action": "按总纲送交 S03R1",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "09",
+      "original_text": "公平配对实验证明臂形（Configuration）维度的真实增量收益（G2 / `S03R1`）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        542,
+        542
+      ],
+      "criterion": "公平配对实验证明臂形（Configuration）维度的真实增量收益（G2 / `S03R1`）",
+      "scope": "S03 B1/B2 配对及规划变量权限",
+      "status": "PARTIAL",
+      "observed_value": {
+        "planning_authority": "PASS",
+        "paired_full_capture_passes": 0,
+        "paired_trials": 4
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/report.md",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/qualification.json"
+      ],
+      "run_id": [
+        "P00",
+        "P01",
+        "P02",
+        "P03"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/report.md",
+          "sha256": "b1bc30808661489b6df22858e0716720485df38f2be1e0b38389ffc5d4a7c350"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/qualification.json",
+          "sha256": "c3152ec7b40f6c1d5cdf51ec8a14922c17b9c02df23f3d2f6d10fb90ca9f722f"
+        }
+      ],
+      "evidence_level": "已读取历史资格与记录",
+      "missing_evidence": [
+        "完整任务公平配对的臂形增量收益"
+      ],
+      "blocking_dependency": "G2 名义及 H2 全流程准入",
+      "next_action": "保留共同前缀证据",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "10",
+      "original_text": "目标接口坐标系下的正交柔顺接触及力—位解耦控制验证（G3）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        545,
+        545
+      ],
+      "criterion": "目标接口坐标系下的正交柔顺接触及力—位解耦控制验证（G3）",
+      "scope": "G3 正交柔顺接触专项",
+      "status": "NOT_EVALUATED",
+      "observed_value": null,
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/handoff.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/qualification.json"
+      ],
+      "run_id": [],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/handoff.json",
+          "sha256": "985bb26c9c3cdda33de63324d5ca5c0a2bcb7e2c3fca633efa9946c12fc0272c"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/qualification.json",
+          "sha256": "c3152ec7b40f6c1d5cdf51ec8a14922c17b9c02df23f3d2f6d10fb90ca9f722f"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "目标接口下互补子空间控制专项验收"
+      ],
+      "blocking_dependency": "G1–G2 准入",
+      "next_action": "待 G3 专项",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "11",
+      "original_text": "接触峰值载荷、变化率、固定窗口冲量与 $\\rho_{\\mathrm{load}} \\le 1$ 验收通过（G3）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        546,
+        546
+      ],
+      "criterion": "接触峰值载荷、变化率、固定窗口冲量与 $\\rho_{\\mathrm{load}} \\le 1$ 验收通过（G3）",
+      "scope": "G0 已执行载荷与 G3 固定窗验收",
+      "status": "PARTIAL",
+      "observed_value": {
+        "peak_rho": {
+          "S02_E0_C2": 0.45662698579141914,
+          "N209_R01": 0.36322261973783676,
+          "N209_R04": 0.597206336221039
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/momentum_energy_audit.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/momentum_energy_audit.json",
+          "sha256": "70b3d21a2da223a3245ee1a622ff04ffc349acb30fda40b930cb4229a09b1571"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "G3 有资格的变化率与固定窗口冲量验收"
+      ],
+      "blocking_dependency": "G3 实验与门限",
+      "next_action": "保留峰值并测量过渡冲量",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "12",
+      "original_text": "无 `qpos`/`qvel` 篡改的模型级连续锁紧及状态连续性验收通过（G3）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        547,
+        547
+      ],
+      "criterion": "无 `qpos`/`qvel` 篡改的模型级连续锁紧及状态连续性验收通过（G3）",
+      "scope": "三条历史模拟锁紧事件及 G3 资格",
+      "status": "PARTIAL",
+      "observed_value": {
+        "same_time_qpos_qvel_jump": {
+          "S02_E0_C2": [
+            [
+              0.0,
+              0.0
+            ]
+          ],
+          "N209_R01": [
+            [
+              0.0,
+              0.0
+            ]
+          ],
+          "N209_R04": [
+            [
+              0.0,
+              0.0
+            ]
+          ]
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/momentum_energy_audit.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/momentum_energy_audit.json",
+          "sha256": "70b3d21a2da223a3245ee1a622ff04ffc349acb30fda40b930cb4229a09b1571"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/g1_interface_sync/latch_consistency.json",
+          "sha256": "ec7a6ac16f1244ef496464c78d17c7d84ca09f15806f2e8cb86271c84f3f9882"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "G3 全部物理门限的正式锁紧资格"
+      ],
+      "blocking_dependency": "G1 及 G3 准入",
+      "next_action": "比较实体配合、约束功与事件连续性",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "13",
+      "original_text": "目标—基座相对角速度收敛至冻结门限（G4/G5）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        550,
+        550
+      ],
+      "criterion": "目标—基座相对角速度收敛至冻结门限（G4/G5）",
+      "scope": "三条历史轨迹锁紧后 [18,20] s",
+      "status": "PARTIAL",
+      "observed_value": {
+        "S02_E0_C2": 5.704529693859214e-07,
+        "N209_R01": 1.3578589909171523e-06,
+        "N209_R04": 9.072239661213891e-06
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/baseline_relative_motion_audit.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/baseline_relative_motion_audit.json",
+          "sha256": "b2dfb60e2e899db10fbfd92e7dcc3a1a040ae605a395658657a2a3fec50d2346"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "G4/G5 科学资格与契约冻结"
+      ],
+      "blocking_dependency": "G4/G5",
+      "next_action": "保持原窗口与运输项复算",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "14",
+      "original_text": "目标—基座相对线速度（扣除基座旋转运输项）收敛至冻结门限（G4/G5）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        551,
+        551
+      ],
+      "criterion": "目标—基座相对线速度（扣除基座旋转运输项）收敛至冻结门限（G4/G5）",
+      "scope": "三条历史轨迹锁紧后 [18,20] s",
+      "status": "PARTIAL",
+      "observed_value": {
+        "S02_E0_C2": 4.430636967292768e-07,
+        "N209_R01": 1.0142523774619662e-06,
+        "N209_R04": 5.578571911464112e-06
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/baseline_relative_motion_audit.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/baseline_relative_motion_audit.json",
+          "sha256": "b2dfb60e2e899db10fbfd92e7dcc3a1a040ae605a395658657a2a3fec50d2346"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "G4/G5 科学资格与契约冻结"
+      ],
+      "blocking_dependency": "G4/G5",
+      "next_action": "保持原窗口与运输项复算",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "15",
+      "original_text": "目标—基座相对六维位姿稳定保持无漂移（20 s 稳态窗口，G5）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        552,
+        552
+      ],
+      "criterion": "目标—基座相对六维位姿稳定保持无漂移（20 s 稳态窗口，G5）",
+      "scope": "锁紧后 [18,20] s 固定窗相对位姿诊断",
+      "status": "PARTIAL",
+      "observed_value": {
+        "S02_E0_C2": {
+          "position_drift_m": 5.303431961784792e-07,
+          "rotation_drift_rad": 6.068120244525673e-07
+        },
+        "N209_R01": {
+          "position_drift_m": 1.2433925497430349e-06,
+          "rotation_drift_rad": 1.6133632072518692e-06
+        },
+        "N209_R04": {
+          "position_drift_m": 8.385602616729909e-06,
+          "rotation_drift_rad": 1.3639853414873239e-05
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/baseline_relative_motion_audit.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/baseline_relative_motion_audit.json",
+          "sha256": "b2dfb60e2e899db10fbfd92e7dcc3a1a040ae605a395658657a2a3fec50d2346"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "G5 控制器与契约资格"
+      ],
+      "blocking_dependency": "G5",
+      "next_action": "沿用固定窗口起点复核",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "16",
+      "original_text": "机械臂关节收敛并稳定保持于锁存构型 $q^*$（抑制离心势能漂移，G5）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        553,
+        553
+      ],
+      "criterion": "机械臂关节收敛并稳定保持于锁存构型 $q^*$（抑制离心势能漂移，G5）",
+      "scope": "原轨迹关节速度与相对窗口起点的漂移",
+      "status": "PARTIAL",
+      "observed_value": {
+        "S02_E0_C2": {
+          "joint_speed_rad_s": 3.31581813414715e-07,
+          "joint_drift_from_window_start_rad": 3.975162186087289e-07
+        },
+        "N209_R01": {
+          "joint_speed_rad_s": 7.204053569580012e-07,
+          "joint_drift_from_window_start_rad": 9.129009082009532e-07
+        },
+        "N209_R04": {
+          "joint_speed_rad_s": 3.7171307678891045e-06,
+          "joint_drift_from_window_start_rad": 5.591205781696473e-06
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/baseline_relative_motion_audit.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/baseline_relative_motion_audit.json",
+          "sha256": "b2dfb60e2e899db10fbfd92e7dcc3a1a040ae605a395658657a2a3fec50d2346"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "一次性锁存 q* 的原始事件"
+      ],
+      "blocking_dependency": "G5",
+      "next_action": "区分窗口起点诊断与控制器锁存",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "17",
+      "original_text": "全过程总线动量与总质心角动量守恒，且共旋一致性残差达标（G4/G5）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        554,
+        554
+      ],
+      "criterion": "全过程总线动量与总质心角动量守恒，且共旋一致性残差达标（G4/G5）",
+      "scope": "历史全任务总动量与共同旋转残差",
+      "status": "PARTIAL",
+      "observed_value": {
+        "fixed_gates": {
+          "S02_E0_C2": {
+            "P_pass": true,
+            "H_pass": true,
+            "scope": "Entire archived mission, using unchanged conservative 20s gates"
+          },
+          "N209_R01": {
+            "P_pass": true,
+            "H_pass": true,
+            "scope": "Entire archived mission, using unchanged conservative 20s gates"
+          },
+          "N209_R04": {
+            "P_pass": true,
+            "H_pass": true,
+            "scope": "Entire archived mission, using unchanged conservative 20s gates"
+          }
+        },
+        "residuals_rad_s": {
+          "S02_E0_C2": [
+            2.0312551344182175e-07,
+            3.7702324239213457e-07
+          ],
+          "N209_R01": [
+            4.6874012681622205e-07,
+            9.008963029675855e-07
+          ],
+          "N209_R04": [
+            2.784231728419791e-06,
+            6.5202054632449635e-06
+          ]
+        }
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/momentum_energy_audit.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/baseline_relative_motion_audit.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/momentum_energy_audit.json",
+          "sha256": "70b3d21a2da223a3245ee1a622ff04ffc349acb30fda40b930cb4229a09b1571"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/baseline_relative_motion_audit.json",
+          "sha256": "b2dfb60e2e899db10fbfd92e7dcc3a1a040ae605a395658657a2a3fec50d2346"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "已冻结的共旋残差成功门限与 G4/G5 正式资格"
+      ],
+      "blocking_dependency": "G5 契约",
+      "next_action": "量化候选残差并等待正式门限",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "18",
+      "original_text": "独立的锁紧后 $60\\text{ s}$ 长期保持实验通过且未退出稳定域（G5）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        555,
+        555
+      ],
+      "criterion": "独立的锁紧后 $60\\text{ s}$ 长期保持实验通过且未退出稳定域（G5）",
+      "scope": "独立锁紧后 60 s 闭环",
+      "status": "NOT_EVALUATED",
+      "observed_value": {
+        "zero_control_calibrations": 4,
+        "historical_complete_60s_windows": 0
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/numerical_thresholds.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json"
+      ],
+      "run_id": [],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/numerical_thresholds.json",
+          "sha256": "d01ad5f1deaf08127eb819a7216f456fa3cd8713d88986434c52aca196845b2e"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "合格的 60 s 控制轨迹与独立重放"
+      ],
+      "blocking_dependency": "G5 准入",
+      "next_action": "按阶段安排 60 s 保持",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "19",
+      "original_text": "测量噪声与时延联合作用下的全流程捕获与保持通过（G6 / `S02R`）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        558,
+        558
+      ],
+      "criterion": "测量噪声与时延联合作用下的全流程捕获与保持通过（G6 / `S02R`）",
+      "scope": "S02 的噪声加时延联合已见条件",
+      "status": "FAIL",
+      "observed_value": {
+        "E1": "NO_VERIFIED_CONTROL",
+        "E2": "NO_VERIFIED_CONTROL"
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/report.md",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/qualification.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/runs/E1/config.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/runs/E2/config.json"
+      ],
+      "run_id": [
+        "E1",
+        "E2"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/report.md",
+          "sha256": "8bf51677aaaf0569cf8f6140095bbd2f8c55c6fdfe3768e9108bf1172d91b0e0"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/qualification.json",
+          "sha256": "703a9c6bedfaf99182f0f2f29f30c240325b5f6367d18ed8dc1d1edb28286685"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/runs/E1/config.json",
+          "sha256": "51ed334800db091e760ff5a66b3ffa29013cd213dc6ce063e4b6d8c9e56f4d6d"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/runs/E2/config.json",
+          "sha256": "3753b383dfe7d130178c37c3e64f7e91c8373845e3beaa58f95b929d96c3e41f"
+        }
+      ],
+      "evidence_level": "已读取历史资格与记录",
+      "missing_evidence": [
+        "S02R 独立联合扰动成功"
+      ],
+      "blocking_dependency": "G6 准入",
+      "next_action": "保留两条前缀及捕获门失败",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "20",
+      "original_text": "未知惯量、质心偏置与多轴复杂翻滚场景鲁棒性验证通过（G6）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        559,
+        559
+      ],
+      "criterion": "未知惯量、质心偏置与多轴复杂翻滚场景鲁棒性验证通过（G6）",
+      "scope": "已见未知惯量场景拟议鲁棒域",
+      "status": "PARTIAL",
+      "observed_value": {
+        "R04_V2_H1": "COMPLETED",
+        "R02_V2_H2": "NO_VERIFIED_CONTROL"
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/n209_paper_system/runs/R04_V2_H1/config.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/n209_paper_system/runs/R02_V2_H2/metrics.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/n209_paper_system/qualification_matrix.json"
+      ],
+      "run_id": [
+        "R04_V2_H1",
+        "R02_V2_H2"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/n209_paper_system/runs/R04_V2_H1/config.json",
+          "sha256": "07b36219169a814cebd3c7942008f51d32b3c18262b6c3f63d09877678e52b38"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/n209_paper_system/runs/R02_V2_H2/metrics.json",
+          "sha256": "0941c83b76a497e9eb417a9eb5e75afa44f82e51c0adbf7f30269accebe8a485"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/n209_paper_system/qualification_matrix.json",
+          "sha256": "ea56fa3851566cd7a1df2b6a6b446863bfbda47cbe9ed96d943d074e8d593147"
+        }
+      ],
+      "evidence_level": "已读取历史资格与记录",
+      "missing_evidence": [
+        "全鲁棒域有资格的覆盖"
+      ],
+      "blocking_dependency": "G6 准入",
+      "next_action": "保留 H1 成功与 H2 失败",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "21",
+      "original_text": "严格隔离的独立盲测集（Blind-Val）一次性鲁棒性验证通过（G6）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        560,
+        560
+      ],
+      "criterion": "严格隔离的独立盲测集（Blind-Val）一次性鲁棒性验证通过（G6）",
+      "scope": "G6 Blind-Val 一次性独立验收",
+      "status": "NOT_EVALUATED",
+      "observed_value": {
+        "N209_new_holdouts": "NOT_EVALUATED_NOT_ADMITTED"
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/n209_paper_system/qualification_matrix.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/handoff.json"
+      ],
+      "run_id": [],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/n209_paper_system/qualification_matrix.json",
+          "sha256": "ea56fa3851566cd7a1df2b6a6b446863bfbda47cbe9ed96d943d074e8d593147"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/handoff.json",
+          "sha256": "985bb26c9c3cdda33de63324d5ca5c0a2bcb7e2c3fca633efa9946c12fc0272c"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "有隔离证明的冻结盲测集、全任务轨迹与重放"
+      ],
+      "blocking_dependency": "G6 事前划分",
+      "next_action": "待非理想域开发完成",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "22",
+      "original_text": "五组力—位—形全生命周期公平消融与抓后控制消融完成（G7）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        561,
+        561
+      ],
+      "criterion": "五组力—位—形全生命周期公平消融与抓后控制消融完成（G7）",
+      "scope": "G7 五组控制器与抓后消融",
+      "status": "NOT_EVALUATED",
+      "observed_value": null,
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/qualification.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/n209_paper_system/ablation_summary.json"
+      ],
+      "run_id": [],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/qualification.json",
+          "sha256": "c3152ec7b40f6c1d5cdf51ec8a14922c17b9c02df23f3d2f6d10fb90ca9f722f"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/n209_paper_system/ablation_summary.json",
+          "sha256": "53e2578e39c48b67119fee7ac9609c4e13e2b13a4467ff438495625ad8847d1c"
+        }
+      ],
+      "evidence_level": "已读取历史资格与记录",
+      "missing_evidence": [
+        "同一契约下五组全流程与抓后配对证据"
+      ],
+      "blocking_dependency": "G7 准入",
+      "next_action": "执行总纲规定的配对先决条件",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "23",
+      "original_text": "全项目核心结论均具备源码指纹、配置哈希与独立重放审计闭环（G7）",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        562,
+        562
+      ],
+      "criterion": "全项目核心结论均具备源码指纹、配置哈希与独立重放审计闭环（G7）",
+      "scope": "已有阶段可溯源证据以及全项目范围",
+      "status": "PARTIAL",
+      "observed_value": {
+        "G0_independent_replay_receipts": 7,
+        "G0_unique_tasks": 3,
+        "S03_dual_replay": "PASS"
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/completion_audit.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/experiment_manifest.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/experiment_manifest.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/completion_audit.json",
+          "sha256": "cb8caa157af460e3987d77d558e3f38f549fdab514454e8a9c40101436687192"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/experiment_manifest.json",
+          "sha256": "a1ac1a0d9d929c011a12254225da77c8320d6ab7ba85ec60c3f347972b7032e6"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/experiment_manifest.json",
+          "sha256": "5d11e65d0813a824d596c3a73e71875cc3d7c7fb7f4494fe000f57934eb61943"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "G1–G7 全部核心结论的闭环证据"
+      ],
+      "blocking_dependency": "后续科学阶段",
+      "next_action": "随各阶段补齐对应证据",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "P1",
+      "original_text": "约化动能分解与非零角动量离心势能漂移机理完成“理论推导 + 数值对照实验”双重闭环",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        565,
+        565
+      ],
+      "criterion": "约化动能分解与非零角动量离心势能漂移机理完成“理论推导 + 数值对照实验”双重闭环",
+      "scope": "约化能量与纯阻尼有限时域证据",
+      "status": "PARTIAL",
+      "observed_value": {
+        "theory": "NOT_ESTABLISHED_COUNTEREXAMPLE_EXISTS",
+        "controlled_60s": "NOT_EVALUATED"
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/THEORY_REVIEW.md",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/momentum_energy_audit.json",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json"
+      ],
+      "run_id": [
+        "S02_E0_C2",
+        "N209_R01",
+        "N209_R04"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/THEORY_REVIEW.md",
+          "sha256": "9143deaca77152e012ce7e93559a780d40d23feec4d819facde00dd17b8bf544"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/momentum_energy_audit.json",
+          "sha256": "70b3d21a2da223a3245ee1a622ff04ffc349acb30fda40b930cb4229a09b1571"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/qualification.json",
+          "sha256": "6037dd44a614260cef1dce458c55132cbb9919211f736689c31035d9b39e6667"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "非零角动量条件下预登记 60 s 数值配对"
+      ],
+      "blocking_dependency": "G4–G5",
+      "next_action": "以条件性命题检验离心漂移",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "P2",
+      "original_text": "论文全部主图（Fig. 1–6）与主表（Table I–IV）均由仓库脚本一键生成且可溯源至冻结原始数据",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        566,
+        566
+      ],
+      "criterion": "论文全部主图（Fig. 1–6）与主表（Table I–IV）均由仓库脚本一键生成且可溯源至冻结原始数据",
+      "scope": "G0 与 S03 已归档图表",
+      "status": "PARTIAL",
+      "observed_value": {
+        "G0_png_count": 8
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/REPRODUCE.md",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/REPRODUCE.md"
+      ],
+      "run_id": [],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/REPRODUCE.md",
+          "sha256": "005536d7100cd56f3049ada027fe620aef135940db452eb05be6ebbcab0ba469"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/REPRODUCE.md",
+          "sha256": "d3b537c72f57d99a44454df27789f4f6d9f2451dea38213555071d0a470b3ae9"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "Fig. 1–6 与 Table I–IV 全部可一键生成"
+      ],
+      "blocking_dependency": "G2–G7 数据",
+      "next_action": "保留已可重建的图表与脚本",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "P3",
+      "original_text": "全部负结果（S03 早期死锁、纯阻尼长时漂移、非理想域边界）均已诚实归档并转化为论文讨论/动机证据",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        567,
+        567
+      ],
+      "criterion": "全部负结果（S03 早期死锁、纯阻尼长时漂移、非理想域边界）均已诚实归档并转化为论文讨论/动机证据",
+      "scope": "存档负结果与论文讨论",
+      "status": "PARTIAL",
+      "observed_value": {
+        "S03_and_noise_prefixes_archived": true,
+        "G5_60s_controlled": "NOT_EVALUATED"
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/report.md",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/report.md",
+        "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/THEORY_REVIEW.md"
+      ],
+      "run_id": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "E1",
+        "E2"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/report.md",
+          "sha256": "b1bc30808661489b6df22858e0716720485df38f2be1e0b38389ffc5d4a7c350"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/report.md",
+          "sha256": "8bf51677aaaf0569cf8f6140095bbd2f8c55c6fdfe3768e9108bf1172d91b0e0"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/s03r0/output/fpmfc/system_capture/S03R0/THEORY_REVIEW.md",
+          "sha256": "9143deaca77152e012ce7e93559a780d40d23feec4d819facde00dd17b8bf544"
+        }
+      ],
+      "evidence_level": "已读取存档独立复算与资格",
+      "missing_evidence": [
+        "长时漂移对照及完整论文论证"
+      ],
+      "blocking_dependency": "G5及论文整合",
+      "next_action": "保留真实失败与其适用范围",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    },
+    {
+      "item_id": "P4",
+      "original_text": "50 Hz 高层规划/HQP 与 500 Hz 低层伺服的实测计算耗时满足实时性讨论要求，完成全仓库 `REPRODUCE.md` 端到端复现抽检",
+      "source_plan_path": "E:/桌面/Downloads/master_execution_plan_md.md",
+      "source_lines": [
+        568,
+        568
+      ],
+      "criterion": "50 Hz 高层规划/HQP 与 500 Hz 低层伺服的实测计算耗时满足实时性讨论要求，完成全仓库 `REPRODUCE.md` 端到端复现抽检",
+      "scope": "名义系统运行计时与复现范围",
+      "status": "PARTIAL",
+      "observed_value": {
+        "certified": "NOT_CERTIFIED",
+        "S02_latency": "NOT_CERTIFIED"
+      },
+      "evidence_path": [
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/runs/E0_C2/timing.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/compute_profile.json",
+        "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/REPRODUCE.md"
+      ],
+      "run_id": [
+        "E0_C2"
+      ],
+      "model_id": [
+        "M0"
+      ],
+      "source_sha256": "faff486e10f5d07f949717cd9c19b02b20ab6e7ba14de8fe883acfdbab631880",
+      "model_xml_sha256": "a7f52ac06d97a1b26a61c063fd5c37b58d9c3685f46e6977abaae701ae9474a6",
+      "evidence": [
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S02/runs/E0_C2/timing.json",
+          "sha256": "d45af404965f3745f4ef57ba20a68e0999f2a5c3a972118777a5ce908d4839d0"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/compute_profile.json",
+          "sha256": "7b974fcba1029bdb8b6ce796b0ff0c14ecbea23ca80cac05efb517b210f5c5ca"
+        },
+        {
+          "path": "E:/桌面/力位形混合控制/g1-weld-candidate/output/fpmfc/system_capture/S03/REPRODUCE.md",
+          "sha256": "d3b537c72f57d99a44454df27789f4f6d9f2451dea38213555071d0a470b3ae9"
+        }
+      ],
+      "evidence_level": "已读取历史资格与记录",
+      "missing_evidence": [
+        "全仓库端到端抽检与两个频率的实时期限证据"
+      ],
+      "blocking_dependency": "完整系统与 G7",
+      "next_action": "沿用分层计时口径",
+      "reason_code": "MISSING_OR_UNQUALIFIED_EVIDENCE",
+      "master_checkmark_supported": false
+    }
+  ],
+  "coverage_check": {
+    "实体接口四项同步": [
+      "04",
+      "05",
+      "06",
+      "07"
+    ],
+    "低冲击可靠锁紧": [
+      "10",
+      "11",
+      "12"
+    ],
+    "目标—基座六维相对静止": [
+      "13",
+      "14",
+      "15",
+      "18"
+    ],
+    "机械臂稳定构型": [
+      "16",
+      "18"
+    ],
+    "动量与安全": [
+      "01",
+      "11",
+      "17"
+    ],
+    "组合体共同运动一致性": [
+      "17"
+    ],
+    "非理想域独立验证": [
+      "19",
+      "20",
+      "21"
+    ],
+    "力位形增量贡献": [
+      "09",
+      "10",
+      "22"
+    ],
+    "完整证据链": [
+      "23",
+      "P2",
+      "P3",
+      "P4"
+    ]
+  }
+}
