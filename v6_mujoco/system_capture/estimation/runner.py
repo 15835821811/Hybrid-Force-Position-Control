@@ -24,6 +24,9 @@ def snapshot(adapter):
         predictor_steps=c.predictor.physics_steps,predictor_solves=c.predictor.task_solves,
         last_prediction=c.predictor.log[-1] if c.predictor.log else None))
     if hasattr(c,'planning_snapshot'):result['planning']=clean(c.planning_snapshot())
+    if c.interface is not None and c.governor is not None:
+        result['last_brake']=clean(c.governor.log[-1] if c.governor.log else None)
+        result['controller_abort_reason']=c.abort_reason
     return result
 
 def resource_used():
@@ -79,6 +82,10 @@ def run_one(name,context=None):
             if violation:violations.append(dict(time=t,category=violation,detail=detail));status=violation;reason=detail
             if status=='RUNNING' and not proposal.actuation_valid:
                 status=proposal.decision;reason=clean(c.predictor.log[-1] if c.predictor.log else c.abort_reason)
+                if c.interface is not None and c.governor is not None and c.governor.log:
+                    brake=c.governor.log[-1]
+                    if status=='NO_VERIFIED_CONTROL' and brake['time']==t and brake['chosen'] is None:
+                        reason=clean(dict(reason=c.abort_reason,brake=brake))
             if status=='RUNNING' and c.tasks and abs(c.tasks[-1]['time']-t)<1e-8 and (not c.tasks[-1]['success'] or any(c.tasks[-1]['bound_conflicts'])):
                 status='HQP_FAILED';reason=clean(c.tasks[-1])
             if status=='RUNNING' and np.any(abs(proposal.tau7)>c.spec.torque_limits_nm+1e-8):
@@ -130,6 +137,8 @@ def run_one(name,context=None):
             if wrapped:
                 c=wrapped.legacy
                 for key,data in [('guard_calls',c.guard_calls),('progress_governor',c.predictor.log),('estimator_events',c.state_filter.log),('tasks',c.tasks)]:save(folder/(key+'.json'),clean(data))
+                if c.interface is not None and c.governor is not None:
+                    save(folder/'governor.json',clean(c.governor.log))
                 if hasattr(c.predictor,'cache_errors'):save(folder/'planner_cache_errors.json',clean(c.predictor.cache_errors))
                 save(folder/'timing.json',dict(control_s=np.quantile(latencies,[.5,.95,.99,1.]),
                     estimator_update_s=np.quantile(c.state_filter.update_times,[.5,.95,.99,1.]),

@@ -1,5 +1,5 @@
 """Versioned S02 composition; archived control, shaping and capture stay intact."""
-from v6_mujoco.feasible_capture.controller_adapter import FeasibleController
+from v6_mujoco.feasible_capture.controller_adapter import FeasibleController, NoVerifiedControl
 from .filter import AccelerationEstimator
 from .governor import SnapshotProgressGovernor
 
@@ -15,3 +15,11 @@ class AccelerationController(FeasibleController):
         passed=super().gate(packet,e)
         self.guard_calls.append(dict(time=packet.time,passed=passed,**copy.deepcopy(self.last_gate)))
         return passed
+
+    def update(self,packet,task_tick,servo_tick=True):
+        result=super().update(packet,task_tick,servo_tick)
+        # S02 consumes validity on its proposal rather than polling the
+        # legacy ABORT flag as N209's runner does.
+        if self.interface is not None and self.phase=="ABORT" and self.abort_reason:
+            raise NoVerifiedControl("NO_VERIFIED_CONTROL")
+        return result

@@ -163,8 +163,11 @@ def operation(name, kind):
 
 def identity():
     files = list((ROOT / "v6_mujoco").rglob("*.py"))
-    files += list((ROOT / "tools").glob("g1_online*.py"))
+    files += [ROOT / "tools" / name for name in ("g1_online_run.py", "g1_online_truth.py", "g1_online_common.py",
+              "g1_candidate_common.py", "g1_candidate_run.py", "g1_candidate_model.py", "g1_index_compatibility.py",
+              "run_s03r0.ps1")]
     files += [SCENE, ROOT / "MASTER_EXECUTION_PLAN.md", OUT / "EXPERIMENT_PLAN.md"]
+    files += list((ROOT / "models").glob("*.xml"))
     files += [ROOT / p for p in load(PRIOR / "model_diff.json")["xml"]["mesh_files"]]
     files += [p for p in (ROOT / "configs").rglob("*") if p.suffix in {".yaml", ".json", ".yml"}]
     hashes = {p.relative_to(ROOT).as_posix(): sha(p) for p in sorted(set(files))}
