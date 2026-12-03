@@ -60,7 +60,7 @@ class Controller:
         self.run=DynamicRunConfig();self.mass=np.zeros((m.nv,m.nv));self.qref=d.qpos[self.qids].copy();self.vel=np.zeros(7);self.start=np.zeros(7);self.substep=0
         self.phase='OBSERVE';self.latch_time=None;self.confirm_start=None;self.tasks=[];self.timings=[];self.impulse=np.zeros(6);self.last_wrench=None;self.last_time=None;self.estimate=None;self.last_gate={};self.latest_reference=None
         self.information_gate=InformationGate(prior);self.impact={};self.feedback_used=False
-        self.governor=BrakeGovernor(prior,DAMPING,cfg.get('solver_tolerance')) if cfg.get('brake_governor',False) else None;self.abort_reason=None
+        self.governor=BrakeGovernor(prior,DAMPING,cfg.get('solver_tolerance'),physical_interface=physical) if cfg.get('brake_governor',False) else None;self.abort_reason=None
     def gate(self,packet,e):
         m,d=self.model,self.data
         vals,margins=self.legacy_gate_vectors(e) if self.interface is None else self.interface.gate_vectors(m,d,e,self.cfg)

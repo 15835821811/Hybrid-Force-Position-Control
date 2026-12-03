@@ -24,7 +24,7 @@ def compile_known(prior,solver_tolerance=None,*,physical_interface=False):
     d=initialize(m); d.eq_active[:]=False
     return m,d
 
-def set_measured(m,d,packet,estimate):
+def set_measured(m,d,packet,estimate,*,latched=False):
     spec=default_model_spec();bq,bv=spec.base_slices(m);qj,vj=spec.joint_addresses(m)
     d.qpos[bq]=packet.base_pose;d.qvel[bv]=packet.base_velocity
     d.qpos[qj]=packet.joint_position;d.qvel[vj]=packet.joint_velocity
@@ -32,8 +32,19 @@ def set_measured(m,d,packet,estimate):
     quat=Rotation.from_matrix(estimate.R).as_quat()
     d.qpos[tq]=np.r_[estimate.p,quat[3],quat[:3]]
     d.qvel[tv]=np.r_[estimate.v,estimate.R.T@estimate.w]
-    d.time=packet.time;d.eq_active[:]=False;d.ctrl[:]=packet.actuator_torque
+    d.time=packet.time;d.eq_active[:]=latched;d.ctrl[:]=packet.actuator_torque
     mujoco.mj_forward(m,d)
+
+def prediction_state(m,packet,estimate,*,latched=False):
+    """New integration state from the public boundary, with clean solver memory.
+
+    The packet provides robot state and previous input. The estimate provides
+    target initial conditions. Activation, warmstart and external/user inputs
+    have model defaults: they have no measured value in this public contract.
+    """
+    d=mujoco.MjData(m)
+    set_measured(m,d,packet,estimate,latched=latched)
+    return d
 
 def robot_momentum(m,d,O=np.zeros(3)):
     """Known bodies only; fixed world axes and fixed world origin O."""

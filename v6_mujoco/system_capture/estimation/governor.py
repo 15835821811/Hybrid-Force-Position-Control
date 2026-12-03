@@ -5,7 +5,8 @@ from dataclasses import replace
 import numpy as np
 import mujoco
 from scipy.spatial.transform import Rotation
-from v6_mujoco.adaptive_capture.known_model import compile_known,set_measured
+from v6_mujoco.adaptive_capture.known_model import compile_known,prediction_state
+from v6_mujoco.adaptive_capture.physical_interface import PhysicalInterface
 from v6_mujoco.adaptive_capture.risk import impact_proxy
 from v6_mujoco.geometry_capture.reference import shape_model
 from v6_mujoco.geometry_capture.design import planning_minimum
@@ -18,18 +19,22 @@ from v6_mujoco.feasible_capture.controller_adapter import DiagnosticHQP
 
 def task_solve(hqp,m,d,ref):
     mapping,_=hqp.reaction_velocity_map(d);drift=d.qvel-mapping@d.qvel[hqp.dof_ids]
-    sid=site_id(m,'flange_site');J=body_jacobian(m,d,int(m.site_bodyid[sid]),d.site_xpos[sid]);v=J@drift
+    sid=hqp.task_site;J=body_jacobian(m,d,int(m.site_bodyid[sid]),d.site_xpos[sid]);v=J@drift
     return hqp.solve_fpmfc(copy.copy(d),target_position=ref.position_world_m,target_velocity=ref.linear_velocity_world_m_s-v[:3],
         target_rotation=ref.rotation_world,target_angular_velocity=ref.angular_velocity_world_rad_s-v[3:],
         target_arm_angle_rad=ref.arm_angle_rad,target_arm_angle_velocity_rad_s=ref.arm_angle_velocity_rad_s)
 
 class SnapshotProgressGovernor:
     def __init__(self,owner):
-        self.owner=owner;self.m,self.initial=compile_known(owner.prior,owner.cfg['solver_tolerance'])
+        self.owner=owner
+        physical=owner.interface is not None
+        self.m,self.initial=compile_known(owner.prior,owner.cfg['solver_tolerance'],physical_interface=physical)
+        self.interface=PhysicalInterface.from_model(self.m,self.initial) if physical else None
         # Restore only original pad/plate contact on this independently built prior.
         m=self.m;ids=pads(m);m.geom_contype[ids]=[2,4];m.geom_conaffinity[ids]=[4,2]
         self.qp=DiagnosticHQP(owner.spec,m,owner.hqp.pairs,shape_model(m,self.initial),
             controller_config=owner.hqp.fpmfc_config,constraint_config=owner.hqp.config)
+        if self.interface is not None:self.qp.task_site=self.interface.tool
         self.qp.use_measured_drift=True;self.qp.prediction=True;self.qp.use_margins=True
         self.log=[];self.physics_steps=0;self.task_solves=0
     def choose(self,packet,e):
@@ -44,7 +49,7 @@ class SnapshotProgressGovernor:
         if chosen is not None:c.reference.demand=chosen*c.reference.max_rate
         return chosen is not None
     def predict(self,packet,e,fraction):
-        c=self.owner;m=self.m;cfg=c.cfg;dt=cfg['servo_s'];d=mujoco.MjData(m);set_measured(m,d,packet,e)
+        c=self.owner;m=self.m;cfg=c.cfg;dt=cfg['servo_s'];d=prediction_state(m,packet,e)
         h=self.qp;h.previous_velocity=c.hqp.previous_velocity.copy();h.previous_acceleration=c.hqp.previous_acceleration.copy()
         ref=copy.deepcopy(c.reference);ref.demand=fraction*ref.max_rate
         vel=c.vel.copy();start=c.start.copy();qref=c.qref.copy();substep=0;mass=np.zeros((m.nv,m.nv))
@@ -86,7 +91,7 @@ class SnapshotProgressGovernor:
             qref=np.clip(qref,d.qpos[qj]-c.run.reference_tracking_band_rad,d.qpos[qj]+c.run.reference_tracking_band_rad)
             torque,_=servo_torque(m,d,vj,bv,qj,qref,dq,ddq,c.spec.torque_limits_nm,c.run.servo_natural_frequency_rad_s,c.run.servo_acceleration_limit_rad_s2,mass)
             d.ctrl[:]=torque;mujoco.mj_step(m,d);self.physics_steps+=1;steps+=1;substep+=1
-            energy_ok=ref.progress<6.7 or impact_proxy(m,d).get('upper_energy_j',0.)<cfg['approach_energy_limit_j']
+            energy_ok=ref.progress<6.7 or impact_proxy(m,d,None if self.interface is None else self.interface.tool).get('upper_energy_j',0.)<cfg['approach_energy_limit_j']
             uncertainty_ok=max(np.linalg.eigvalsh(pe.covariance[:3,:3]))<.005**2 and max(np.linalg.eigvalsh(pe.covariance[3:6,3:6]))<.02**2
             ref.advance(dt,peak<10 and energy_ok and uncertainty_ok)
         return {'fraction':fraction,'verified':reason is None,'reason':reason,'steps':steps,'horizon_reached_s':steps*dt,
