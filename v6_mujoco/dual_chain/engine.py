@@ -207,7 +207,8 @@ def run(name,cfg):
         write(folder/"config.json",dict(**cfg,model_id=plant.model_id,source_git=git(ROOT,"rev-parse","HEAD"),
              dt=m.opt.timestep,sensing="TIMESTAMPED_PUBLIC_EKF" if public else "IDEAL_PUBLIC_DEVELOPMENT",mass_kg=m.body_mass,
              actuator_dofs=plant.vdrive,clearance_pairs=[p.name for p in plant.collision_pairs]))
-        app = DualController(control_plant,cfg["gap_m"],shape_enabled=cfg["shape_enabled"])
+        app = DualController(control_plant,cfg["gap_m"],shape_enabled=cfg["shape_enabled"],
+                             force_enabled=cfg.get("force_enabled",True))
         truth_window = [ConfirmationWindow(m.opt.timestep,.04) for _ in range(2)]
         wheel_limit = cfg.get("wheel_speed_limit_rad_s")
         check = Truth(plant,wheel_limit)

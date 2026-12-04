@@ -37,10 +37,11 @@ def damped_inverse(matrix, damping):
 class DualController:
     """Ideal public rigid-body measurements for the first development scenario."""
 
-    def __init__(self, plant, gap, *, shape_enabled=True):
+    def __init__(self, plant, gap, *, shape_enabled=True, force_enabled=True):
         self.plant = plant
         self.gap = gap
         self.shape_enabled = shape_enabled
+        self.force_enabled = force_enabled
         self.confirmation = [ConfirmationWindow(plant.model.opt.timestep, .04) for _ in range(2)]
         self.q_hold = None
         self.hold_since = None
@@ -73,7 +74,7 @@ class DualController:
             rate = -(self.gap+.000055)*6*t*(1-t)/1.7
             if data.eq_active[plant.welds[i]]:
                 gap, rate = 0.,0.
-            if loads["contacts"][i]:
+            if self.force_enabled and loads["contacts"][i]:
                 gap = float(n@port.p_error)
                 rate = np.clip(.001*(loads["normal_N"][i]-.045),-.00025,.00025)
             linear = 22.*(port.p_error-n*gap)-rate*n-gap*np.cross(port.target_J[3:]@data.qvel,n)
