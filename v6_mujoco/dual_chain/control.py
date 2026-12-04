@@ -17,10 +17,12 @@ def bounded_acceleration(plant, data, response, command, limit=3.65):
     a = data.qacc[plant.vj] + B@(-data.ctrl)
     if np.max(abs(a+B@command)) <= limit:
         return command
+    torque=plant.torque.copy()
+    torque[14:]=0.
     result = minimize(lambda t: .5*np.sum((t-command)**2), command,
                       jac=lambda t: t-command, method="SLSQP",
                       constraints=LinearConstraint(B,-limit-a,limit-a),
-                      bounds=list(zip(-plant.torque, plant.torque)),
+                      bounds=list(zip(-torque, torque)),
                       options={"ftol": 1e-9, "maxiter": 60})
     if not result.success or np.any(abs(a+B@result.x)>limit+1e-8):
         return None
@@ -88,9 +90,10 @@ class DualController:
         if both_since is None:
             dq = data.qvel[plant.vj]
             requested = np.clip(34.*(self.desired_velocity(data,ports,loads,M)-dq),-3.2,3.2)
-            A = response[plant.vj,:]
+            A = response[plant.vj,:14]
             correction = damped_inverse(A,.008)@(requested-data.qacc[plant.vj])
-            nominal = np.clip(data.ctrl+correction,-plant.torque,plant.torque)
+            arm = np.clip(data.ctrl[:14]+correction,-plant.torque[:14],plant.torque[:14])
+            nominal = np.r_[arm,np.zeros(len(plant.wj))]
         else:
             dq = data.qvel[plant.vj]
             settled = (np.linalg.norm(relative["v_rel_B"])<=G5["relative_linear_m_s"] and

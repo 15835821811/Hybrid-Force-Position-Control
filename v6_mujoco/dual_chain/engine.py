@@ -9,9 +9,11 @@ import numpy as np
 from v6_mujoco.collision import CollisionPair, signed_distance
 from v6_mujoco.full_chain.journal import Journal
 from v6_mujoco.full_chain.safety import cylinder_front_interval
+from v6_mujoco.mission_audit.common import CAPTURE_LIMITS, G5
 from v6_mujoco.mission_audit.physics import body_decomposition, point_jacobian, relative_motion
 from v6_mujoco.mission_audit.metrics import relative_window
 
+from .allocation import WORLD_RATE_LIMIT, allocate
 from .book import OUT, ROOT, git, operation, sha, write
 from .control import DualController, bounded_acceleration
 from .dynamics import closed_response, interfaces, mass_matrix, port_loads
@@ -19,9 +21,10 @@ from .model import DualPlant, id_of, symmetric_xml
 
 
 class Truth:
-    def __init__(self, plant):
+    def __init__(self, plant, wheel_limit=None):
         m = plant.model
         self.plant = plant
+        self.wheel_limit = wheel_limit
         self.bodies = np.array([i for i in range(1,m.nbody) if m.body_mass[i]>0 and
                                 m.body_rootid[i] in (plant.base,plant.target)], dtype=int)
         self.groups = np.array([0 if i==plant.base else 3 if i==plant.target
@@ -81,6 +84,8 @@ class Truth:
             return "CONTACT_GEOMETRY_FAILURE"
         if np.max(load["rho"])>1. or np.max(load["individual_contact_force_N"])>20.:
             return "INTERFACE_LOAD_LIMIT"
+        if self.wheel_limit is not None and np.any(abs(d.qvel[plant.wj])>self.wheel_limit+1e-8):
+            return "WHEEL_SPEED_LIMIT"
         for key, bound in (("P_W",1e-4),("H_C_W",1e-5)):
             if np.linalg.norm(energy[key]-initial[key])>bound:
                 return key+"_DRIFT_LIMIT"
@@ -113,11 +118,41 @@ def preview_latch(plant, data, port, nominal):
         m.geom_contype[pad],m.geom_conaffinity[pad] = masks
 
 
-def evaluate(trace, status, latches, cfg, hold):
+def absolute_result(trace, since, final_status, cfg):
+    t = trace["time_s"]
+    target = np.linalg.norm(trace["twist_T_W"][:,3:],axis=1)
+    base = np.linalg.norm(trace["twist_B_W"][:,3:],axis=1)
+    eligible = (t>=since-1e-9)&(target<=WORLD_RATE_LIMIT)
+    wheels = cfg["mode"]=="wheels"
+    if wheels:
+        eligible &= (base<=WORLD_RATE_LIMIT)&(np.max(abs(trace["joint_dq_rad_s"]),axis=1)<=G5["joint_speed_rad_s"])
+    ids = np.flatnonzero(eligible)
+    intervals = np.split(ids,np.flatnonzero(np.diff(ids)>1)+1) if len(ids) else []
+    dwell = max((float(t[i[-1]]-t[i[0]]) for i in intervals),default=0.)
+    hold = (t>=t[-1]-2.-1e-9)
+    H = trace["H_C_W"][0]
+    storage = trace["H_group_C_W"][-1,4]
+    evidence = dict(absolute_control_start_s=since,world_angular_limit_rad_s=WORLD_RATE_LIMIT,
+                    minimum_required_dwell_s=10.,maximum_continuous_dwell_s=dwell,
+                    target_omega_norm_start_rad_s=float(target[np.searchsorted(t,since-1e-9)]),
+                    target_omega_norm_last_2s_rad_s=float(np.max(target[hold])),
+                    base_omega_norm_last_2s_rad_s=float(np.max(base[hold])),
+                    H_C_W_initial=H,H_C_W_final=trace["H_C_W"][-1],
+                    H_groups_final_W=trace["H_group_C_W"][-1],
+                    terminal_world_rate_pass=bool(eligible[-1]))
+    if wheels:
+        evidence.update(maximum_wheel_speed_rad_s=np.max(abs(trace["base_wheels_rad_s"]),axis=0),
+                        H_wheels_C_W_final=storage,storage_projection_fraction=float(storage@H/(H@H)),
+                        wheel_speed_limit_rad_s=cfg["wheel_speed_limit_rad_s"])
+    evidence["status"] = "PASS" if final_status=="COMPLETED" and eligible[-1] and dwell>=10. else "FAIL"
+    return evidence
+
+
+def evaluate(trace, status, latches, cfg, hold, absolute_since):
     t = trace["time_s"]
     window = None
     if len(latches)==2:
-        end = latches[-1]["time_s"]+cfg["post_s"]
+        end = latches[-1]["time_s"]+cfg["post_s"] if absolute_since is None else absolute_since
         window = relative_window(trace,end-2.,end)
     capture = []
     for item in latches:
@@ -133,21 +168,30 @@ def evaluate(trace, status, latches, cfg, hold):
         start,end = window["window_s"]
         use = (t>=start-1e-9)&(t<=end+1e-9)
         fixed_q_deviation = float(np.max(abs(trace["joint_q_rad"][use]-hold)))
-    qualified = (status=="COMPLETED" and all(x["contact_at_all_samples"] and x["samples"]==21 for x in capture)
+    qualified = (status=="COMPLETED" and all(x["contact_at_all_samples"] and x["samples"]==21 and
+                 np.all(x["maximum_values_si"]<=CAPTURE_LIMITS) for x in capture)
                  and len(capture)==2 and window["status"]=="PASS"
                  and fixed_q_deviation is not None and fixed_q_deviation<=np.deg2rad(.1))
+    absolute = None if absolute_since is None else absolute_result(trace,absolute_since,status,cfg)
+    qualified_absolute = bool(qualified and absolute and absolute["status"]=="PASS")
+    if qualified_absolute and cfg["mode"]=="wheels":
+        final_relative = relative_window(trace,t[-1]-2.,t[-1])
+        absolute["final_relative"] = final_relative
+        qualified_absolute = final_relative["status"]=="PASS"
     return dict(status=status,qualified=qualified,end_time_s=float(t[-1]),latches=latches,capture=capture,
                 post=window,physical_steps=int(np.count_nonzero(trace["command_executed"])),
                 maximum_rho_by_port=np.max(trace["rho_ports"],axis=0),
-                maximum_acceleration_rad_s2=float(np.max(abs(trace["joint_ddq_rad_s2"]))),
-                momentum_drift=momentum,fixed_hold_deviation_rad=fixed_q_deviation)
+                maximum_acceleration_rad_s2=float(max(np.max(abs(trace["joint_ddq_rad_s2"])),
+                                                     np.max(abs(trace["qacc_left_rad_s2"])))),
+                momentum_drift=momentum,fixed_hold_deviation_rad=fixed_q_deviation,
+                absolute=absolute,qualified_absolute=qualified_absolute)
 
 
 def run(name,cfg):
     folder = OUT/"runs"/name
     with operation(name,"formal"):
         folder.mkdir(parents=True,exist_ok=False)
-        xml = symmetric_xml(cfg["gap_m"])
+        xml = symmetric_xml(cfg["gap_m"],wheel_inertia=cfg.get("wheel_inertia_kg_m2"),wheel_mass=cfg.get("wheel_mass_kg"))
         plant = DualPlant(xml,cfg["target_omega_body_rad_s"])
         m,d = plant.model,plant.data
         (folder/"model.xml").write_bytes(xml.encode("utf-8"))
@@ -155,11 +199,13 @@ def run(name,cfg):
              dt=m.opt.timestep,sensing="IDEAL_PUBLIC_DEVELOPMENT",mass_kg=m.body_mass,
              actuator_dofs=plant.vdrive,clearance_pairs=[p.name for p in plant.collision_pairs]))
         app = DualController(plant,cfg["gap_m"],shape_enabled=cfg["shape_enabled"])
-        check = Truth(plant)
+        wheel_limit = cfg.get("wheel_speed_limit_rad_s")
+        check = Truth(plant,wheel_limit)
         journal = Journal(folder/"raw")
         initial = check.observe(d)
         latches, refusals = [], []
         both_since = None
+        absolute_since = None
         status = "RUNNING"
         error = None
         try:
@@ -174,17 +220,32 @@ def run(name,cfg):
                 contacts = loads["contacts"]
                 left_acceleration = d.qacc[plant.vj].copy()
                 reason = check.safety(d,loads,clearance,gaps,energy,initial)
-                finished = both_since is not None and d.time-both_since>=cfg["post_s"]-1e-9
+                active = d.eq_active[plant.welds].astype(bool)
+                if reason is None and np.any((capture[active,0]>.0005)|(capture[active,1]>np.deg2rad(.1))):
+                    reason = "CLOSED_PORT_POSE_LIMIT"
+                if (cfg["mode"]!="relative" and both_since is not None and absolute_since is None and
+                        app.q_hold is not None and d.time-both_since>=cfg["relative_before_absolute_s"]-1e-9):
+                    absolute_since = float(d.time)
+                    print(f"t={d.time:.3f} absolute control with {m.nu} internal actuators",flush=True)
+                finish_base = both_since if cfg["mode"]=="relative" else absolute_since
+                finished = finish_base is not None and d.time-finish_base>=cfg["post_s"]-1e-9
                 timed_out = both_since is None and d.time>=cfg["capture_deadline_s"]-1e-9
+                no_absolute = (cfg["mode"]!="relative" and both_since is not None and absolute_since is None and
+                               d.time-both_since>=20.-1e-9)
                 command = None
                 if reason:
                     status = reason
                 elif finished or timed_out:
                     status = "COMPLETED" if finished else "CAPTURE_TIMEOUT"
+                elif no_absolute:
+                    status = "ABSOLUTE_ADMISSION_TIMEOUT"
                 else:
                     M = mass_matrix(m,d)
-                    A,*_ = closed_response(plant,d,M)
-                    command = app.command(copy(d),before,loads,M,A,energy,both_since)
+                    response = closed_response(plant,d,M)
+                    if absolute_since is None:
+                        command = app.command(copy(d),before,loads,M,response[0],energy,both_since)
+                    else:
+                        command = allocate(plant,d,before,loads,response,app.q_hold,wheel_limit)
                     if command is None:
                         status = "PREDICTED_ACCELERATION_INFEASIBLE"
                 if status=="RUNNING":
@@ -218,7 +279,7 @@ def run(name,cfg):
                     load_local=loads["wrench_local"],internal_wrench_W=loads["internal_wrench_W"],grasp=loads["grasp"],
                     generalized_task_rank=app.last_rank,clearance_m=clearance,pad_shell_gap_m=gaps,
                     base_wheels_rad_s=d.qvel[plant.wj],held=app.q_hold is not None,
-                    command_executed=outgoing,**energy)
+                    absolute_control=absolute_since is not None,command_executed=outgoing,**energy)
                 journal.append(row)
                 if round(d.time/m.opt.timestep)%500==0 or not outgoing:
                     print(f"t={d.time:.3f}, welds={len(latches)}, rho={max(loads['rho']):.5f}, {status}",flush=True)
@@ -232,6 +293,6 @@ def run(name,cfg):
         write(folder/"refused_latches.json",refusals)
         if not trace or error:
             raise RuntimeError(error or status)
-        result = evaluate(trace,status,latches,cfg,app.q_hold)
+        result = evaluate(trace,status,latches,cfg,app.q_hold,absolute_since)
         write(folder/"qualification.json",dict(**result,raw_index_sha256=sha(folder/"raw/index.json")))
     return result

@@ -5,6 +5,7 @@ from collections import Counter
 import os
 from pathlib import Path
 import sys
+import tempfile
 import time
 from unittest.mock import patch
 
@@ -45,6 +46,15 @@ def summary():
                 remaining={key:value-used[key] for key,value in LIMITS.items()}, operations=items)
 
 
+def export_ledger():
+    payload = summary()
+    with tempfile.TemporaryDirectory(prefix=".ledger-", dir=OUT) as scratch:
+        pending = Path(scratch)/"run_ledger.json"
+        write(pending,payload)
+        os.replace(pending,OUT/"run_ledger.json")
+    return payload
+
+
 @contextmanager
 def operation(name, kind):
     register()
@@ -81,4 +91,4 @@ def operation(name, kind):
     finally:
         write(receipt/"result.json",dict(name=name,kind=kind,steps={kind:calls},error=error,
               wall_s=time.perf_counter()-before))
-        write(OUT/"run_ledger.json",summary())
+        export_ledger()

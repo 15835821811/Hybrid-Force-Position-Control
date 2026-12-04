@@ -10,6 +10,7 @@ from v6_mujoco.dual_chain.dynamics import (closed_response, generalized_velocity
                                           mass_matrix, port_loads)
 from v6_mujoco.dual_chain.engine import Truth, run
 from v6_mujoco.dual_chain.model import DualPlant, symmetric_xml
+from v6_mujoco.full_chain.journal import read
 
 
 GAP = .020
@@ -57,15 +58,36 @@ def main():
     p.add_argument("action",choices=("check","run"))
     p.add_argument("--name")
     p.add_argument("--no-shape",action="store_true")
+    p.add_argument("--mode",choices=("relative","absolute","wheels"),default="relative")
+    p.add_argument("--momentum-source",default="DUAL_V1_02_absolute")
     args=p.parse_args()
     if args.action=="check":
         check()
         return
     assert args.name and args.name.replace("_","").isalnum()
     assert load(OUT/"model_check.json")["status"]=="PASS"
-    result=run(args.name,dict(gap_m=GAP,target_omega_body_rad_s=OMEGA,capture_deadline_s=4.,
-                            post_s=20.,shape_enabled=not args.no_shape))
-    print(result["status"],result["qualified"],result["end_time_s"],flush=True)
+    cfg=dict(gap_m=GAP,target_omega_body_rad_s=OMEGA,capture_deadline_s=4.,
+             post_s=20.,shape_enabled=not args.no_shape,mode=args.mode)
+    if args.mode!="relative":
+        prior=load(OUT/"runs/DUAL_V1_01_relative/qualification.json")
+        assert prior["qualified"],"dual relative detumbling must be verified first"
+        cfg.update(relative_before_absolute_s=12.,post_s=22.)
+    if args.mode=="wheels":
+        name=args.momentum_source
+        assert name.replace("_","").isalnum()
+        source=OUT/"runs"/name
+        assert load(source/"config.json")["mode"]=="absolute"
+        assert (source/"qualification.json").is_file()
+        H=float(np.linalg.norm(read(source/"raw")["H_C_W"][0]))
+        max_speed=300.
+        radius=.06
+        inertia=1.5*H/max_speed
+        cfg.update(momentum_sizing_source=name,measured_storage_requirement_kg_m2_s=H,
+                   wheel_speed_limit_rad_s=max_speed,wheel_inertia_kg_m2=inertia,
+                   wheel_ring_radius_m=radius,wheel_mass_kg=inertia/radius**2,
+                   each_wheel_angular_capacity_kg_m2_s=inertia*max_speed)
+    result=run(args.name,cfg)
+    print(result["status"],result["qualified"],result["qualified_absolute"],result["end_time_s"],flush=True)
 
 
 if __name__=="__main__":
