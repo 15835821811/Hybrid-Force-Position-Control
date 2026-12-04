@@ -61,6 +61,7 @@ def main():
     p.add_argument("--no-shape",action="store_true")
     p.add_argument("--position-only",action="store_true",help="Disable only normal force admittance")
     p.add_argument("--mode",choices=("relative","absolute","wheels"),default="relative")
+    p.add_argument("--post",type=int,choices=(20,22,60))
     p.add_argument("--momentum-source",default="DUAL_V1_03_absolute")
     p.add_argument("--wheel-rate-only",action="store_true")
     p.add_argument("--sensing",choices=("ideal","public"),default="ideal")
@@ -94,6 +95,8 @@ def main():
                    wheel_ring_radius_m=radius,wheel_mass_kg=inertia/radius**2,
                    each_wheel_angular_capacity_kg_m2_s=inertia*max_speed,
                    wheel_hold_translation=not args.wheel_rate_only)
+    if args.post is not None:
+        cfg["post_s"]=float(args.post)
     result=run(args.name,cfg)
     print(result["status"],result["qualified"],result["qualified_absolute"],result["end_time_s"],flush=True)
 

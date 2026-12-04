@@ -157,7 +157,7 @@ def evaluate(trace, status, latches, cfg, hold, absolute_since):
     window = None
     if len(latches)==2:
         end = latches[-1]["time_s"]+cfg["post_s"] if absolute_since is None else absolute_since
-        window = relative_window(trace,end-2.,end)
+        window = relative_window(trace,end-2.,end,long=absolute_since is None and cfg["post_s"]==60.)
     capture = []
     for item in latches:
         s, port = item["time_s"], item["port"]
@@ -179,7 +179,7 @@ def evaluate(trace, status, latches, cfg, hold, absolute_since):
     absolute = None if absolute_since is None else absolute_result(trace,absolute_since,status,cfg)
     qualified_absolute = bool(qualified and absolute and absolute["status"]=="PASS")
     if qualified_absolute and cfg["mode"]=="wheels":
-        final_relative = relative_window(trace,t[-1]-2.,t[-1])
+        final_relative = relative_window(trace,t[-1]-2.,t[-1],long=cfg["post_s"]==60.)
         absolute["final_relative"] = final_relative
         qualified_absolute = final_relative["status"]=="PASS"
     return dict(status=status,qualified=qualified,end_time_s=float(t[-1]),latches=latches,capture=capture,
