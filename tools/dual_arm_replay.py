@@ -2,6 +2,7 @@
 
 import argparse
 
+import mujoco
 import numpy as np
 
 from v6_mujoco.dual_chain.book import OUT, load, operation, sha, write
@@ -22,6 +23,9 @@ def replay(name,tag=None):
         errors=np.zeros(3)
         events=[]
         for i,t in enumerate(trace["time_s"]):
+            # The source evaluates the preceding input at each tick before
+            # activating a weld or selecting the next constant command.
+            mujoco.mj_forward(m,d)
             for port,e in enumerate(p.welds):
                 if trace["eq_active"][i,e] and not d.eq_active[e]:
                     p.latch(port)
@@ -34,11 +38,15 @@ def replay(name,tag=None):
             if np.any(at>np.array([1e-10,1e-9,1e-10])):
                 raise ValueError(f"Replay mismatch at tick {i}: {at}")
             if trace["command_executed"][i]:
-                p.step(trace["ctrl_nm"][i])
+                command=trace["ctrl_nm"][i]
+                d.ctrl[:]=command
+                mujoco.mj_forward(m,d)
+                p.step(command)
         assert not trace["command_executed"][-1]
         write(path/f"replay_actuator{suffix}.json",dict(status="PASS",last_time_s=float(d.time),activated_ports=events,
               fixed_input_steps=int(trace["command_executed"].sum()),qpos_qvel_time_max_error=errors,
-              raw_index_sha256=sha(path/"raw/index.json"),model_id=p.model_id))
+              raw_index_sha256=sha(path/"raw/index.json"),model_id=p.model_id,
+              forward_schedule="prior input before the tick; new input before integration"))
     print(name,"actuator replay PASS",flush=True)
 
 

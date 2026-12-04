@@ -4,9 +4,9 @@
 
 ```powershell
 git lfs pull --include='output/dual_arm_v1/**'
-.\tools\run_s03r0.ps1 -m tools.dual_arm_replay DUAL_V1_03_absolute --receipt-tag local01
-.\tools\run_s03r0.ps1 -m tools.dual_arm_replay DUAL_V1_07_public --receipt-tag local01
-.\tools\run_s03r0.ps1 -m tools.dual_arm_media DUAL_V1_07_public --output-name media_local01
+.\tools\run_s03r0.ps1 -m tools.dual_arm_replay DUAL_V1_12_geometric_pure_60s --receipt-tag local01
+.\tools\run_s03r0.ps1 -m tools.dual_arm_replay DUAL_V1_13_geometric_public_60s --receipt-tag local01
+.\tools\run_s03r0.ps1 -m tools.dual_arm_media DUAL_V1_13_geometric_public_60s --output-name media_local01
 .\tools\run_s03r0.ps1 -m tools.dual_arm_finalize
 ```
 
@@ -16,5 +16,5 @@ git lfs pull --include='output/dual_arm_v1/**'
 
 ```powershell
 .\tools\run_s03r0.ps1 -m tools.dual_arm_v1 run --mode absolute --post 60 --name DUAL_ABSOLUTE_LOCAL_01
-.\tools\run_s03r0.ps1 -m tools.dual_arm_v1 run --mode wheels --sensing public --post 60 --name DUAL_PUBLIC_LOCAL_01
+.\tools\run_s03r0.ps1 -m tools.dual_arm_v1 run --mode wheels --sensing public --post 60 --momentum-source DUAL_V1_12_geometric_pure_60s --name DUAL_PUBLIC_LOCAL_01
 ```

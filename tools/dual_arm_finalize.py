@@ -4,9 +4,12 @@ import os
 from pathlib import Path
 import tempfile
 
+import mujoco
 import numpy as np
 
 from v6_mujoco.dual_chain.book import OUT, ROOT, load, sha, write
+from v6_mujoco.dual_chain.model import DualPlant
+from v6_mujoco.dual_chain.shape import DualArmShape
 from v6_mujoco.full_chain.journal import read
 
 
@@ -21,6 +24,8 @@ RUNS = {
     "position_only": "DUAL_V1_09_position_only",
     "pure_long": "DUAL_V1_10_absolute_60s",
     "wheels_public_long": "DUAL_V1_11_public_wheels_60s",
+    "geometric_pure_long": "DUAL_V1_12_geometric_pure_60s",
+    "geometric_public_long": "DUAL_V1_13_geometric_public_60s",
 }
 
 
@@ -39,8 +44,7 @@ def case(role):
     assert result["raw_index_sha256"]==sha(folder/"raw/index.json")
     assert model["model_id"]==sha(folder/"model.xml")
     assert result["physical_steps"]==receipt["steps"]["formal"]
-    replay=folder/"replay_actuator.json"
-    if replay.is_file():
+    for replay in folder.glob("replay_actuator*.json"):
         proof=load(replay)
         assert proof["status"]=="PASS" and proof["raw_index_sha256"]==result["raw_index_sha256"]
         assert proof["fixed_input_steps"]==result["physical_steps"]
@@ -63,6 +67,33 @@ def comparison(role, baseline, baseline_id):
                 minimum_interarm_clearance_m=float(np.min(trace["clearance_m"][:,inter])))
 
 
+def shape_comparison():
+    geometric,q_geo,cfg=case("geometric_pure_long")
+    baseline,q_base,cfg_base=case("without_shape")
+    assert cfg["model_id"]==cfg_base["model_id"]
+    end=min(q_geo["latches"][0]["time_s"],q_base["latches"][0]["time_s"])-cfg["dt"]
+    a=read(geometric/"raw"); b=read(baseline/"raw")
+    ideal=DualPlant((baseline/"model.xml").read_text(encoding="utf-8"),cfg_base["target_omega_body_rad_s"])
+    shape=DualArmShape(ideal)
+    d=ideal.data
+    baseline_angles=[]
+    assert np.allclose(shape.geometry_reference,a["arm_shape_angle_reference_rad"][0],rtol=0.,atol=1e-10)
+    for q in b["qpos"][b["time_s"]<=end+1e-9]:
+        d.qpos[:]=q
+        mujoco.mj_kinematics(ideal.model,d)
+        baseline_angles.append(shape.observe(d))
+
+    def maximum_shape_error_deg(angles):
+        error=(angles-shape.geometry_reference+np.pi)%(2*np.pi)-np.pi
+        return np.rad2deg(np.max(abs(error),axis=0))
+
+    return dict(shared_pre_activation_window_s=[0.,end],reference_rad=shape.geometry_reference,
+        maximum_shape_error_deg_by_arm=dict(
+            geometric=maximum_shape_error_deg(a["arm_shape_angle_actual_rad"][a["time_s"]<=end+1e-9]),
+            no_shape=maximum_shape_error_deg(np.array(baseline_angles))),
+        geometric_source=RUNS["geometric_pure_long"],baseline_source=RUNS["without_shape"])
+
+
 def main():
     roles={}
     for key in RUNS:
@@ -71,30 +102,31 @@ def main():
             absolute_qualified=res.get("qualified_absolute",False),end_time_s=res["end_time_s"],
             model_id=model["model_id"],sensor_mode=model["sensing"],physical_qualification=str((folder/"qualification.json").relative_to(OUT)),
             raw_index_sha256=res["raw_index_sha256"],whole_momentum_drift=res["momentum_drift"],
-            independent_actuator_replay=(folder/"replay_actuator.json").is_file())
+            independent_actuator_replay=any(folder.glob("replay_actuator*.json")))
         if res.get("absolute") is not None:
             roles[key]["absolute"]=res["absolute"]
 
-    for name in ("relative","pure_absolute","wheels_ideal","wheels_public"):
+    for name in ("relative","pure_absolute","wheels_ideal","wheels_public","geometric_pure_long","geometric_public_long"):
         assert roles[name]["relative_qualified"] and roles[name]["independent_actuator_replay"]
         if name!="relative":
             assert roles[name]["absolute_qualified"]
     baseline,_,config=case("relative")
     data=read(baseline/"raw")
     comparisons={name:comparison(name,data,config["model_id"])
-                 for name in ("relative","without_shape","position_only")}
+                 for name in ("relative","without_shape","position_only","geometric_pure_long")}
 
-    public,_,model=case("wheels_public")
+    public,_,model=case("geometric_public_long")
     observed=read(public/"raw")
     visible=observed["sensor_pose_present"]
     delay=observed["time_s"][visible]-observed["sensor_pose_time_s"][visible]
     assert np.all(delay>=model["sensors"]["delay_s"]-1e-9) and np.all(np.diff(observed["sensor_pose_time_s"][visible])>0)
     assert np.all(observed["estimate_valid"][observed["time_s"]>=.030])
-    measurement=dict(source=RUNS["wheels_public"],arrived_poses=int(visible.sum()),
+    measurement=dict(source=RUNS["geometric_public_long"],arrived_poses=int(visible.sum()),
                      observed_delay_range_s=[float(np.min(delay)),float(np.max(delay))],config=model["sensors"])
 
     replace("qualification.json",dict(status="PASS_FOR_REGISTERED_DEVELOPMENT_SCENARIO",cases=roles,
-            comparisons=comparisons,public_pose_causality=measurement,independent_dual_budget="run_ledger.json"))
+            comparisons=comparisons,geometric_arm_angle_comparison=shape_comparison(),public_pose_causality=measurement,
+            independent_dual_budget="run_ledger.json"))
     source=ROOT/"output/g1_r2_engineering_closure/acceptance/after/master_acceptance_matrix.json"
     old=load(source)["items"]
     assert len(old)==27
@@ -102,7 +134,8 @@ def main():
         "02":["relative"],"10":["relative","position_only"],"11":["relative","wheels_public"],
         "12":["relative","pure_absolute","wheels_public"],"13":["relative","wheels_public"],
         "14":["relative","wheels_public"],"15":["relative","wheels_public"],"16":["relative","wheels_public"],
-        "17":["pure_absolute","wheels_public"],"20":["wheels_public"],"22":["relative","without_shape","position_only"],
+        "17":["pure_absolute","geometric_public_long"],"20":["geometric_public_long"],
+        "22":["relative","without_shape","position_only","geometric_pure_long"],
         "23":["relative","pure_absolute","wheels_public"],"P3":["wheels_rate_only","public_rejected"],
     }
     supplement=[dict(item_id=item["item_id"],dual_development_evidence=[roles[k]["physical_qualification"]

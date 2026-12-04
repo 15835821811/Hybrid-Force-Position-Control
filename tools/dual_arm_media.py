@@ -67,6 +67,17 @@ def plots(path,a,q,has_wheels):
             ax.legend(loc="best",ncol=4,fontsize=8)
     finish(fig,axes,"dual_relative_and_joints.png")
 
+    if "arm_shape_angle_actual_rad" in a:
+        fig,axes=plt.subplots(1,2,figsize=(11,4),layout="constrained")
+        for i,(ax,side) in enumerate(zip(axes,("Left","Right"))):
+            actual=np.rad2deg(np.unwrap(a["arm_shape_angle_actual_rad"][:,i]))
+            reference=np.rad2deg(a["arm_shape_angle_reference_rad"][:,i])
+            ax.plot(t,actual,label="Geometric arm angle")
+            ax.plot(t,reference,"--",label="Capture reference")
+            ax.set_ylabel(f"{side} arm angle (deg)")
+            ax.legend(loc="best")
+        finish(fig,axes,"arm_shape_angles.png")
+
     fig,axes=plt.subplots(3,2,figsize=(11,8),layout="constrained")
     fig.suptitle("World rotation and angular momentum about the system center of mass")
     for i,key in enumerate(("twist_T_W","twist_B_W")):
