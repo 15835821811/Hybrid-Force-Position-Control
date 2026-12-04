@@ -46,13 +46,14 @@ class DualController:
         self.hold_since = None
         self.last_rank = 0
 
-    def nominal_weld_request(self, data, ports, loads):
+    def nominal_weld_request(self, data, ports, loads, margins=None):
         plant = self.plant
         active = data.eq_active[plant.welds]
         ready = []
         for i, port in enumerate(ports):
+            values=port.values() if margins is None else port.values()+margins[i]
             eligible = (not active[i] and loads["contacts"][i] and loads["normal_N"][i]<=2.
-                        and loads["rho"][i]<.8 and np.all(port.values()<=CAPTURE_LIMITS))
+                        and loads["rho"][i]<.8 and np.all(values<=CAPTURE_LIMITS))
             ready.append(self.confirmation[i].update(data.time, eligible))
         if ready[0]:
             return 0

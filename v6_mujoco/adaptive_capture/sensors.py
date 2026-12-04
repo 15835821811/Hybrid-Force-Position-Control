@@ -13,9 +13,8 @@ class SensorFrontend:
         self.cfg=private_sensor_config;self.queue=[];self.next_pose=0;self.last_pose_index=-1
     def noise(self,index,channel,size):
         return np.random.default_rng(np.random.SeedSequence([self.cfg['seed'],index,channel])).normal(size=size)
-    def sample(self,m,real):
-        d=copy.copy(real);mujoco.mj_forward(m,d);t=float(real.time);c=self.cfg
-        index=int(round(t/.002));b=body_id(m,'tumbling_target')
+    def pose_measurements(self,d,b):
+        t=float(d.time);c=self.cfg
         pose_index=int(np.floor((t+1e-10)/c['pose_period_s']))
         if pose_index>self.last_pose_index:
             self.last_pose_index=pose_index
@@ -25,6 +24,12 @@ class SensorFrontend:
             self.queue.append(PoseObservation(t,p.copy(),R.copy(),cov))
         delivered=[]
         while self.queue and self.queue[0].stamp+c['delay_s']<=t+1e-10:delivered.append(self.queue.pop(0))
+        return tuple(delivered)
+
+    def sample(self,m,real):
+        d=copy.copy(real);mujoco.mj_forward(m,d);t=float(real.time);c=self.cfg
+        index=int(round(t/.002));b=body_id(m,'tumbling_target')
+        delivered=self.pose_measurements(d,b)
         # Generalized constraint load in target's six free coordinates is an
         # ideal interface F/T equivalent. It contains no acceleration or inertia.
         g=site_id(m,'target_grasp_site');_,tv=joint_slices(m,'target_free_joint')
@@ -33,4 +38,4 @@ class SensorFrontend:
         wrench+=np.r_[c['force_sigma_n']*self.noise(index,3,3),c['moment_sigma_nm']*self.noise(index,4,3)]
         pair=set(pads(m));contact=any({int(d.contact[i].geom1),int(d.contact[i].geom2)}==pair for i in range(d.ncon))
         spec=default_model_spec();bq,bv=spec.base_slices(m);qj,vj=spec.joint_addresses(m)
-        return SensorPacket(t,d.qpos[bq].copy(),d.qvel[bv].copy(),d.qpos[qj].copy(),d.qvel[vj].copy(),d.actuator_force.copy(),wrench,contact,tuple(delivered))
+        return SensorPacket(t,d.qpos[bq].copy(),d.qvel[bv].copy(),d.qpos[qj].copy(),d.qvel[vj].copy(),d.actuator_force.copy(),wrench,contact,delivered)

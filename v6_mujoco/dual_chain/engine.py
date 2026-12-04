@@ -7,6 +7,7 @@ import mujoco
 import numpy as np
 
 from v6_mujoco.collision import CollisionPair, signed_distance
+from v6_mujoco.adaptive_capture.physical_interface import ConfirmationWindow
 from v6_mujoco.full_chain.journal import Journal
 from v6_mujoco.full_chain.safety import cylinder_front_interval
 from v6_mujoco.mission_audit.common import CAPTURE_LIMITS, G5
@@ -17,6 +18,7 @@ from .allocation import WORLD_RATE_LIMIT, allocate
 from .book import OUT, ROOT, git, operation, sha, write
 from .control import DualController, bounded_acceleration
 from .dynamics import closed_response, interfaces, mass_matrix, port_loads
+from .measurement import DualFrontend, PublicPrediction
 from .model import DualPlant, id_of, symmetric_xml
 
 
@@ -92,7 +94,7 @@ class Truth:
         return None
 
 
-def preview_latch(plant, data, port, nominal):
+def preview_latch(plant, data, port, nominal, *, project=True):
     """One-state wrench and acceleration prediction before activating the port."""
     d,m = copy(data),plant.model
     pad = plant.pads[port]
@@ -102,8 +104,10 @@ def preview_latch(plant, data, port, nominal):
         m.geom_contype[pad] = m.geom_conaffinity[pad] = 0
         d.ctrl[:] = nominal
         mujoco.mj_forward(m,d)
-        A,*_ = closed_response(plant,d,mass_matrix(m,d))
-        command = bounded_acceleration(plant,d,A,nominal)
+        command = nominal
+        if project:
+            A,*_ = closed_response(plant,d,mass_matrix(m,d))
+            command = bounded_acceleration(plant,d,A,nominal)
         if command is None:
             return None, dict(reason="ACCELERATION_UNREACHABLE")
         d.ctrl[:] = command
@@ -194,11 +198,17 @@ def run(name,cfg):
         xml = symmetric_xml(cfg["gap_m"],wheel_inertia=cfg.get("wheel_inertia_kg_m2"),wheel_mass=cfg.get("wheel_mass_kg"))
         plant = DualPlant(xml,cfg["target_omega_body_rad_s"])
         m,d = plant.model,plant.data
+        public = cfg.get("sensing_mode") == "public"
+        frontend=DualFrontend(cfg["sensors"]) if public else None
+        prediction=PublicPrediction(xml,cfg["estimator"]) if public else None
+        control_plant=prediction.model if public else plant
+        control_truth=Truth(control_plant) if public else None
         (folder/"model.xml").write_bytes(xml.encode("utf-8"))
         write(folder/"config.json",dict(**cfg,model_id=plant.model_id,source_git=git(ROOT,"rev-parse","HEAD"),
-             dt=m.opt.timestep,sensing="IDEAL_PUBLIC_DEVELOPMENT",mass_kg=m.body_mass,
+             dt=m.opt.timestep,sensing="TIMESTAMPED_PUBLIC_EKF" if public else "IDEAL_PUBLIC_DEVELOPMENT",mass_kg=m.body_mass,
              actuator_dofs=plant.vdrive,clearance_pairs=[p.name for p in plant.collision_pairs]))
-        app = DualController(plant,cfg["gap_m"],shape_enabled=cfg["shape_enabled"])
+        app = DualController(control_plant,cfg["gap_m"],shape_enabled=cfg["shape_enabled"])
+        truth_window = [ConfirmationWindow(m.opt.timestep,.04) for _ in range(2)]
         wheel_limit = cfg.get("wheel_speed_limit_rad_s")
         check = Truth(plant,wheel_limit)
         journal = Journal(folder/"raw")
@@ -220,15 +230,28 @@ def run(name,cfg):
                 capture = np.array([p.values() for p in before])
                 contacts = loads["contacts"]
                 left_acceleration = d.qacc[plant.vj].copy()
+                truth_ready=[clock.update(d.time, bool(contacts[i] and np.all(capture[i]<=CAPTURE_LIMITS)))
+                             for i,clock in enumerate(truth_window)]
+                packet=None
+                control=(d,before,loads)
+                control_energy=energy
+                margins=None
+                if public:
+                    packet=frontend.sample(plant)
+                    control=prediction.update(packet)
+                    if control is not None:
+                        control_energy=control_truth.observe(control[0])
+                        margins=prediction.bounds(control[1])
                 reason = check.safety(d,loads,clearance,gaps,energy,initial)
                 active = d.eq_active[plant.welds].astype(bool)
                 if reason is None and np.any((capture[active,0]>.0005)|(capture[active,1]>np.deg2rad(.1))):
                     reason = "CLOSED_PORT_POSE_LIMIT"
                 if (cfg["mode"]!="relative" and both_since is not None and absolute_since is None and
-                        app.q_hold is not None and d.time-both_since>=cfg["relative_before_absolute_s"]-1e-9):
+                        control is not None and app.q_hold is not None and
+                        d.time-both_since>=cfg["relative_before_absolute_s"]-1e-9):
                     absolute_since = float(d.time)
                     if wheel_limit is not None and cfg.get("wheel_hold_translation",False):
-                        absolute_position_B = energy["T_BT"][:3,3].copy()
+                        absolute_position_B = control_energy["T_BT"][:3,3].copy()
                     print(f"t={d.time:.3f} absolute control with {m.nu} internal actuators",flush=True)
                 finish_base = both_since if cfg["mode"]=="relative" else absolute_since
                 finished = finish_base is not None and d.time-finish_base>=cfg["post_s"]-1e-9
@@ -242,29 +265,44 @@ def run(name,cfg):
                     status = "COMPLETED" if finished else "CAPTURE_TIMEOUT"
                 elif no_absolute:
                     status = "ABSOLUTE_ADMISSION_TIMEOUT"
-                else:
-                    M = mass_matrix(m,d)
-                    response = closed_response(plant,d,M)
-                    if absolute_since is None:
-                        command = app.command(copy(d),before,loads,M,response[0],energy,both_since)
+                elif control is None:
+                    if d.time>.030:
+                        status="ESTIMATE_UNRELIABLE"
                     else:
-                        command = allocate(plant,d,before,loads,response,app.q_hold,wheel_limit,absolute_position_B)
+                        command=np.zeros(m.nu)
+                else:
+                    observed,observed_ports,observed_loads=control
+                    M = mass_matrix(control_plant.model,observed)
+                    response = closed_response(control_plant,observed,M)
+                    if absolute_since is None:
+                        command = app.command(copy(observed),observed_ports,observed_loads,M,response[0],control_energy,both_since)
+                    else:
+                        command = allocate(control_plant,observed,observed_ports,observed_loads,response,app.q_hold,wheel_limit,absolute_position_B)
                     if command is None:
                         status = "PREDICTED_ACCELERATION_INFEASIBLE"
                 if status=="RUNNING":
-                    request = app.nominal_weld_request(d,before,loads)
+                    request = None if control is None else app.nominal_weld_request(*control,margins=margins)
                     if request is not None:
-                        candidate, proof = preview_latch(plant,d,request,command)
+                        candidate, proof = preview_latch(control_plant,control[0],request,command)
                         if candidate is None:
                             refusals.append(dict(time_s=float(d.time),port=request,**proof))
+                        elif not truth_ready[request]:
+                            status = "UNCONFIRMED_ACTUAL_CONTACT"
                         else:
-                            plant.latch(request)
-                            command = candidate
-                            latches.append(dict(time_s=float(d.time),port=request,preview=proof,
-                                               confirmation_start_s=app.confirmation[request].start))
-                            print(f"t={d.time:.3f} dual port {request} latched",flush=True)
-                            if len(latches)==2:
-                                both_since = float(d.time)
+                            actual, actual_preview = (preview_latch(plant,d,request,candidate,project=False)
+                                                      if public else (candidate,proof))
+                            if actual is None:
+                                status="ACTUAL_LATCH_SAFETY_REFUSED"
+                                refusals.append(dict(time_s=float(d.time),port=request,actual=actual_preview))
+                            else:
+                                plant.latch(request)
+                                command = candidate
+                                latches.append(dict(time_s=float(d.time),port=request,preview=proof,actual_preview=actual_preview,
+                                                   confirmation_start_s=app.confirmation[request].start))
+                                print(f"t={d.time:.3f} dual port {request} latched",flush=True)
+                                if len(latches)==2:
+                                    both_since = float(d.time)
+                if status=="RUNNING":
                     d.ctrl[:] = command
                     mujoco.mj_forward(m,d)
                     p = interfaces(plant,d)
@@ -283,6 +321,16 @@ def run(name,cfg):
                     generalized_task_rank=app.last_rank,clearance_m=clearance,pad_shell_gap_m=gaps,
                     base_wheels_rad_s=d.qvel[plant.wj],held=app.q_hold is not None,
                     absolute_control=absolute_since is not None,command_executed=outgoing,**energy)
+                if public:
+                    e=prediction.latest
+                    pose=packet.telemetry.poses[0] if packet.telemetry.poses else None
+                    row.update(estimate_valid=e.valid,estimate_measurement_time_s=e.measurement_time,
+                               estimate_position_W=e.p,estimate_orientation_W=e.R,estimate_velocity_W=e.v,
+                               estimate_omega_W=e.w,estimate_covariance=e.covariance,sensor_pose_present=pose is not None,
+                               sensor_pose_time_s=pose.stamp if pose else np.nan,
+                               sensor_position_W=pose.position if pose else np.full(3,np.nan),
+                               sensor_orientation_W=pose.rotation if pose else np.full((3,3),np.nan),
+                               measured_wrench_W=packet.port_wrench_W,measured_contact=packet.port_contact)
                 journal.append(row)
                 if round(d.time/m.opt.timestep)%500==0 or not outgoing:
                     print(f"t={d.time:.3f}, welds={len(latches)}, rho={max(loads['rho']):.5f}, {status}",flush=True)

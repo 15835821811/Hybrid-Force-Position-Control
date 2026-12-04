@@ -9,6 +9,7 @@ from v6_mujoco.dual_chain.book import OUT, load, operation, write
 from v6_mujoco.dual_chain.dynamics import (closed_response, generalized_velocity, interfaces,
                                           mass_matrix, port_loads)
 from v6_mujoco.dual_chain.engine import Truth, run
+from v6_mujoco.dual_chain.measurement import ESTIMATOR_SETTINGS, PUBLIC_SENSOR_SETTINGS
 from v6_mujoco.dual_chain.model import DualPlant, symmetric_xml
 from v6_mujoco.full_chain.journal import read
 
@@ -61,6 +62,7 @@ def main():
     p.add_argument("--mode",choices=("relative","absolute","wheels"),default="relative")
     p.add_argument("--momentum-source",default="DUAL_V1_03_absolute")
     p.add_argument("--wheel-rate-only",action="store_true")
+    p.add_argument("--sensing",choices=("ideal","public"),default="ideal")
     args=p.parse_args()
     if args.action=="check":
         check()
@@ -68,7 +70,9 @@ def main():
     assert args.name and args.name.replace("_","").isalnum()
     assert load(OUT/"model_check.json")["status"]=="PASS"
     cfg=dict(gap_m=GAP,target_omega_body_rad_s=OMEGA,capture_deadline_s=4.,
-             post_s=20.,shape_enabled=not args.no_shape,mode=args.mode)
+             post_s=20.,shape_enabled=not args.no_shape,mode=args.mode,sensing_mode=args.sensing)
+    if args.sensing=="public":
+        cfg.update(sensors=PUBLIC_SENSOR_SETTINGS,estimator=ESTIMATOR_SETTINGS)
     if args.mode!="relative":
         prior=load(OUT/"runs/DUAL_V1_01_relative/qualification.json")
         assert prior["qualified"],"dual relative detumbling must be verified first"
