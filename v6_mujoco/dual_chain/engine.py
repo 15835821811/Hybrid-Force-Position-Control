@@ -1,0 +1,237 @@
+"""Continuous from-initial-state dual capture, independent stops, and raw evidence."""
+
+from copy import copy
+import traceback
+
+import mujoco
+import numpy as np
+
+from v6_mujoco.collision import CollisionPair, signed_distance
+from v6_mujoco.full_chain.journal import Journal
+from v6_mujoco.full_chain.safety import cylinder_front_interval
+from v6_mujoco.mission_audit.physics import body_decomposition, point_jacobian, relative_motion
+from v6_mujoco.mission_audit.metrics import relative_window
+
+from .book import OUT, ROOT, git, operation, sha, write
+from .control import DualController, bounded_acceleration
+from .dynamics import closed_response, interfaces, mass_matrix, port_loads
+from .model import DualPlant, id_of, symmetric_xml
+
+
+class Truth:
+    def __init__(self, plant):
+        m = plant.model
+        self.plant = plant
+        self.bodies = np.array([i for i in range(1,m.nbody) if m.body_mass[i]>0 and
+                                m.body_rootid[i] in (plant.base,plant.target)], dtype=int)
+        self.groups = np.array([0 if i==plant.base else 3 if i==plant.target
+                                else 1 if m.body(i).name.startswith("left_")
+                                else 2 if m.body(i).name.startswith("right_") else 4 for i in self.bodies])
+        shell = id_of(m,"GEOM","tumbling_target_geom")
+        self.pad_pairs = [CollisionPair(f"pad_shell_{i}",k,shell,"pad_shell") for i,k in enumerate(plant.pads)]
+        self.minimum_clearance = np.array([.001 if p.category=="target" else .04 for p in plant.collision_pairs])
+
+    def observe(self, d):
+        plant,m = self.plant,self.plant.model
+        ids = self.bodies
+        masses = m.body_mass[ids]
+        V = np.array([point_jacobian(m,d,int(i),d.xipos[i])@d.qvel for i in ids])
+        R = d.ximat[ids].reshape(-1,3,3)
+        I = np.einsum("nij,nj,nkj->nik",R,m.body_inertia[ids],R)
+        armature = float(.5*np.sum(m.dof_armature*d.qvel**2))
+        energy = body_decomposition(masses,d.xipos[ids],V[:,:3],V[:,3:],I,armature)
+        H = np.einsum("nij,nj->ni",I,V[:,3:])+np.cross(d.xipos[ids]-energy["center_W"],masses[:,None]*V[:,:3])
+        grouped = np.array([H[self.groups==i].sum(axis=0) for i in range(5)])
+        assert np.max(abs(grouped.sum(axis=0)-energy["H_C_W"]))<1e-10
+        base,target = plant.base,plant.target
+        pB, pT = d.xpos[base],d.xipos[target]
+        vB = point_jacobian(m,d,base,pB)@d.qvel
+        vT = point_jacobian(m,d,target,pT)@d.qvel
+        rel = relative_motion(pB,d.xmat[base].reshape(3,3),vB[:3],vB[3:],
+                              pT,d.xmat[target].reshape(3,3),vT[:3],vT[3:])
+        omega = energy["omega_locked_W"]
+        return dict(**energy,**rel,H_group_C_W=grouped,twist_B_W=vB,twist_T_W=vT,
+                    corotation_B_residual_W=vB[3:]-omega,corotation_T_residual_W=vT[3:]-omega)
+
+    def gaps(self, d, observations):
+        m = self.plant.model
+        gap = []
+        for pair, observation in zip(self.pad_pairs, observations):
+            certificate = cylinder_front_interval(m,d,pair,-observation.target_R[:,2])
+            gap.append(signed_distance(m,d,pair) if certificate is None else certificate[0])
+        return np.array(gap)
+
+    def safety(self, d, load, clearances, pads, energy, initial):
+        plant = self.plant
+        if not all(np.all(np.isfinite(value)) for value in (d.qpos,d.qvel,d.qacc,d.ctrl,load["rho"],clearances,pads)):
+            return "NONFINITE"
+        if np.any(d.qfrc_applied) or np.any(d.xfrc_applied) or any(w.number for w in d.warning):
+            return "EXTERNAL_FORCE_OR_SOLVER_WARNING"
+        if np.any(abs(d.qacc[plant.vj])>4.+1e-8):
+            return "JOINT_ACCELERATION_LIMIT"
+        q = d.qpos[plant.qj]
+        if (np.any(q<plant.range[:,0]-1e-8) or np.any(q>plant.range[:,1]+1e-8)
+                or np.any(abs(d.qvel[plant.vj])>plant.speed+1e-8)
+                or np.any(abs(d.actuator_force)>plant.torque+1e-8)):
+            return "JOINT_OR_ACTUATOR_LIMIT"
+        margins = clearances-self.minimum_clearance
+        if np.min(margins)<-1e-9:
+            return "UNINTENDED_CLEARANCE:"+plant.collision_pairs[int(np.argmin(margins))].name
+        if (np.min(pads)<-.002-1e-9 or np.max(load["penetration_m"])>.002 or load["unintended_contact_count"]):
+            return "CONTACT_GEOMETRY_FAILURE"
+        if np.max(load["rho"])>1. or np.max(load["individual_contact_force_N"])>20.:
+            return "INTERFACE_LOAD_LIMIT"
+        for key, bound in (("P_W",1e-4),("H_C_W",1e-5)):
+            if np.linalg.norm(energy[key]-initial[key])>bound:
+                return key+"_DRIFT_LIMIT"
+        return None
+
+
+def preview_latch(plant, data, port, nominal):
+    """One-state wrench and acceleration prediction before activating the port."""
+    d,m = copy(data),plant.model
+    pad = plant.pads[port]
+    masks = int(m.geom_contype[pad]),int(m.geom_conaffinity[pad])
+    try:
+        d.eq_active[plant.welds[port]] = True
+        m.geom_contype[pad] = m.geom_conaffinity[pad] = 0
+        d.ctrl[:] = nominal
+        mujoco.mj_forward(m,d)
+        A,*_ = closed_response(plant,d,mass_matrix(m,d))
+        command = bounded_acceleration(plant,d,A,nominal)
+        if command is None:
+            return None, dict(reason="ACCELERATION_UNREACHABLE")
+        d.ctrl[:] = command
+        mujoco.mj_forward(m,d)
+        load = port_loads(plant,d,interfaces(plant,d))
+        peak = float(np.max(abs(d.qacc[plant.vj])))
+        safe = np.max(load["rho"])<=.8 and peak<=4.
+        report = dict(reason=None if safe else "PREDICTED_ACTIVATION_LOAD_OR_ACCELERATION", rho=load["rho"],
+                      maximum_acceleration_rad_s2=peak)
+        return (command if safe else None),report
+    finally:
+        m.geom_contype[pad],m.geom_conaffinity[pad] = masks
+
+
+def evaluate(trace, status, latches, cfg, hold):
+    t = trace["time_s"]
+    window = None
+    if len(latches)==2:
+        end = latches[-1]["time_s"]+cfg["post_s"]
+        window = relative_window(trace,end-2.,end)
+    capture = []
+    for item in latches:
+        s, port = item["time_s"], item["port"]
+        keep = (t>=s-.04-1e-9)&(t<=s+1e-9)
+        contacts = trace["precontact"][keep,port]
+        capture.append(dict(port=port,window_s=[s-.04,s],samples=int(keep.sum()),
+            contact_at_all_samples=bool(np.all(contacts)),maximum_values_si=np.max(trace["capture_si"][keep,port],axis=0),
+            state_continuity=True))
+    momentum = {key:float(np.max(np.linalg.norm(trace[key]-trace[key][0],axis=1))) for key in ("P_W","H_C_W")}
+    fixed_q_deviation = None
+    if window and window["coverage_complete"] and hold is not None:
+        start,end = window["window_s"]
+        use = (t>=start-1e-9)&(t<=end+1e-9)
+        fixed_q_deviation = float(np.max(abs(trace["joint_q_rad"][use]-hold)))
+    qualified = (status=="COMPLETED" and all(x["contact_at_all_samples"] and x["samples"]==21 for x in capture)
+                 and len(capture)==2 and window["status"]=="PASS"
+                 and fixed_q_deviation is not None and fixed_q_deviation<=np.deg2rad(.1))
+    return dict(status=status,qualified=qualified,end_time_s=float(t[-1]),latches=latches,capture=capture,
+                post=window,physical_steps=int(np.count_nonzero(trace["command_executed"])),
+                maximum_rho_by_port=np.max(trace["rho_ports"],axis=0),
+                maximum_acceleration_rad_s2=float(np.max(abs(trace["joint_ddq_rad_s2"]))),
+                momentum_drift=momentum,fixed_hold_deviation_rad=fixed_q_deviation)
+
+
+def run(name,cfg):
+    folder = OUT/"runs"/name
+    with operation(name,"formal"):
+        folder.mkdir(parents=True,exist_ok=False)
+        xml = symmetric_xml(cfg["gap_m"])
+        plant = DualPlant(xml,cfg["target_omega_body_rad_s"])
+        m,d = plant.model,plant.data
+        (folder/"model.xml").write_bytes(xml.encode("utf-8"))
+        write(folder/"config.json",dict(**cfg,model_id=plant.model_id,source_git=git(ROOT,"rev-parse","HEAD"),
+             dt=m.opt.timestep,sensing="IDEAL_PUBLIC_DEVELOPMENT",mass_kg=m.body_mass,
+             actuator_dofs=plant.vdrive,clearance_pairs=[p.name for p in plant.collision_pairs]))
+        app = DualController(plant,cfg["gap_m"],shape_enabled=cfg["shape_enabled"])
+        check = Truth(plant)
+        journal = Journal(folder/"raw")
+        initial = check.observe(d)
+        latches, refusals = [], []
+        both_since = None
+        status = "RUNNING"
+        error = None
+        try:
+            while status=="RUNNING":
+                mujoco.mj_forward(m,d)
+                before = interfaces(plant,d)
+                loads = port_loads(plant,d,before)
+                energy = check.observe(d)
+                clearance = plant.clearance(d)
+                gaps = check.gaps(d,before)
+                capture = np.array([p.values() for p in before])
+                contacts = loads["contacts"]
+                left_acceleration = d.qacc[plant.vj].copy()
+                reason = check.safety(d,loads,clearance,gaps,energy,initial)
+                finished = both_since is not None and d.time-both_since>=cfg["post_s"]-1e-9
+                timed_out = both_since is None and d.time>=cfg["capture_deadline_s"]-1e-9
+                command = None
+                if reason:
+                    status = reason
+                elif finished or timed_out:
+                    status = "COMPLETED" if finished else "CAPTURE_TIMEOUT"
+                else:
+                    M = mass_matrix(m,d)
+                    A,*_ = closed_response(plant,d,M)
+                    command = app.command(copy(d),before,loads,M,A,energy,both_since)
+                    if command is None:
+                        status = "PREDICTED_ACCELERATION_INFEASIBLE"
+                if status=="RUNNING":
+                    request = app.nominal_weld_request(d,before,loads)
+                    if request is not None:
+                        candidate, proof = preview_latch(plant,d,request,command)
+                        if candidate is None:
+                            refusals.append(dict(time_s=float(d.time),port=request,**proof))
+                        else:
+                            plant.latch(request)
+                            command = candidate
+                            latches.append(dict(time_s=float(d.time),port=request,preview=proof,
+                                               confirmation_start_s=app.confirmation[request].start))
+                            print(f"t={d.time:.3f} dual port {request} latched",flush=True)
+                            if len(latches)==2:
+                                both_since = float(d.time)
+                    d.ctrl[:] = command
+                    mujoco.mj_forward(m,d)
+                    p = interfaces(plant,d)
+                    loads = port_loads(plant,d,p)
+                    reason = check.safety(d,loads,clearance,gaps,energy,initial)
+                    if reason:
+                        status = reason
+                outgoing = status=="RUNNING"
+                row = dict(time_s=float(d.time), qpos=d.qpos, qvel=d.qvel, ctrl_nm=d.ctrl,
+                    qacc_left_rad_s2=left_acceleration, joint_q_rad=d.qpos[plant.qj],
+                    joint_dq_rad_s=d.qvel[plant.vj],joint_ddq_rad_s2=d.qacc[plant.vj],
+                    actuator_torque_nm=d.actuator_force,eq_active=d.eq_active,
+                    pad_masks=np.stack((m.geom_contype[plant.pads],m.geom_conaffinity[plant.pads])),
+                    capture_si=capture,precontact=contacts,rho_ports=loads["rho"],rho_load=max(loads["rho"]),
+                    load_local=loads["wrench_local"],internal_wrench_W=loads["internal_wrench_W"],grasp=loads["grasp"],
+                    generalized_task_rank=app.last_rank,clearance_m=clearance,pad_shell_gap_m=gaps,
+                    base_wheels_rad_s=d.qvel[plant.wj],held=app.q_hold is not None,
+                    command_executed=outgoing,**energy)
+                journal.append(row)
+                if round(d.time/m.opt.timestep)%500==0 or not outgoing:
+                    print(f"t={d.time:.3f}, welds={len(latches)}, rho={max(loads['rho']):.5f}, {status}",flush=True)
+                if outgoing:
+                    plant.step(command)
+        except Exception:
+            error = traceback.format_exc()
+            status = "IMPLEMENTATION_ERROR"
+        trace = journal.close()
+        write(folder/"stop.json",dict(status=status,detail=error,time_s=float(d.time),latches=latches))
+        write(folder/"refused_latches.json",refusals)
+        if not trace or error:
+            raise RuntimeError(error or status)
+        result = evaluate(trace,status,latches,cfg,app.q_hold)
+        write(folder/"qualification.json",dict(**result,raw_index_sha256=sha(folder/"raw/index.json")))
+    return result

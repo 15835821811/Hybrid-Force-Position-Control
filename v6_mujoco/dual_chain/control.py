@@ -1,0 +1,108 @@
+"""Synchronized 12-axis tracking and coordinated closed-chain braking."""
+
+import numpy as np
+from scipy.optimize import LinearConstraint, minimize
+
+from v6_mujoco.adaptive_capture.controller import DAMPING
+from v6_mujoco.adaptive_capture.physical_interface import ConfirmationWindow
+from v6_mujoco.mission_audit.common import CAPTURE_LIMITS, G5
+
+from .dynamics import closed_response, generalized_velocity
+from .model import SEED_JOINTS
+
+
+def bounded_acceleration(plant, data, response, command, limit=3.65):
+    """Least torque change satisfying the local joint-acceleration bounds."""
+    B = response[plant.vj]
+    a = data.qacc[plant.vj] + B@(-data.ctrl)
+    if np.max(abs(a+B@command)) <= limit:
+        return command
+    result = minimize(lambda t: .5*np.sum((t-command)**2), command,
+                      jac=lambda t: t-command, method="SLSQP",
+                      constraints=LinearConstraint(B,-limit-a,limit-a),
+                      bounds=list(zip(-plant.torque, plant.torque)),
+                      options={"ftol": 1e-9, "maxiter": 60})
+    if not result.success or np.any(abs(a+B@result.x)>limit+1e-8):
+        return None
+    return result.x
+
+
+def damped_inverse(matrix, damping):
+    U, s, Vh = np.linalg.svd(matrix, full_matrices=False)
+    return (Vh.T*(s/(s*s+damping*damping)))@U.T
+
+
+class DualController:
+    """Ideal public rigid-body measurements for the first development scenario."""
+
+    def __init__(self, plant, gap, *, shape_enabled=True):
+        self.plant = plant
+        self.gap = gap
+        self.shape_enabled = shape_enabled
+        self.confirmation = [ConfirmationWindow(plant.model.opt.timestep, .04) for _ in range(2)]
+        self.q_hold = None
+        self.hold_since = None
+        self.last_rank = 0
+
+    def nominal_weld_request(self, data, ports, loads):
+        plant = self.plant
+        active = data.eq_active[plant.welds]
+        ready = []
+        for i, port in enumerate(ports):
+            eligible = (not active[i] and loads["contacts"][i] and loads["normal_N"][i]<=2.
+                        and loads["rho"][i]<.8 and np.all(port.values()<=CAPTURE_LIMITS))
+            ready.append(self.confirmation[i].update(data.time, eligible))
+        if ready[0]:
+            return 0
+        if active[0] and ready[1]:
+            return 1
+        return None
+
+    def desired_velocity(self,data,ports,loads,M):
+        plant = self.plant
+        G, drift = generalized_velocity(plant,M,ports,data)
+        self.last_rank = int(np.linalg.matrix_rank(G))
+        desired = []
+        for i, port in enumerate(ports):
+            n = port.target_R[:,2]
+            t = float(np.clip((data.time-.16*i)/1.7,0.,1.))
+            gap = self.gap-(self.gap+.000055)*t*t*(3-2*t)
+            rate = -(self.gap+.000055)*6*t*(1-t)/1.7
+            if data.eq_active[plant.welds[i]]:
+                gap, rate = 0.,0.
+            if loads["contacts"][i]:
+                gap = float(n@port.p_error)
+                rate = np.clip(.001*(loads["normal_N"][i]-.045),-.00025,.00025)
+            linear = 22.*(port.p_error-n*gap)-rate*n-gap*np.cross(port.target_J[3:]@data.qvel,n)
+            desired.extend(np.r_[linear, 18.*port.r_error])
+        inverse = damped_inverse(G, .001)
+        v = inverse@(np.asarray(desired)-drift)
+        if self.shape_enabled:
+            q = data.qpos[plant.qj]
+            posture = 1.2*(np.tile(SEED_JOINTS,2)-q)
+            v += (np.eye(14)-inverse@G)@posture
+        return np.clip(v,-plant.speed,plant.speed)
+
+    def command(self, data, ports, loads, M, response, relative, both_since):
+        plant = self.plant
+        if both_since is None:
+            dq = data.qvel[plant.vj]
+            requested = np.clip(34.*(self.desired_velocity(data,ports,loads,M)-dq),-3.2,3.2)
+            A = response[plant.vj,:]
+            correction = damped_inverse(A,.008)@(requested-data.qacc[plant.vj])
+            nominal = np.clip(data.ctrl+correction,-plant.torque,plant.torque)
+        else:
+            dq = data.qvel[plant.vj]
+            settled = (np.linalg.norm(relative["v_rel_B"])<=G5["relative_linear_m_s"] and
+                       np.linalg.norm(relative["w_rel_B"])<=G5["relative_angular_rad_s"] and
+                       np.max(abs(dq))<=G5["joint_speed_rad_s"])
+            if self.hold_since is None and settled:
+                self.hold_since = data.time
+            if not settled:
+                self.hold_since = None
+            if self.q_hold is None and self.hold_since is not None and data.time-self.hold_since>=.10:
+                self.q_hold = data.qpos[plant.qj].copy()
+            error = 0. if self.q_hold is None else self.q_hold-data.qpos[plant.qj]
+            arm = np.clip(-np.tile(DAMPING,2)*dq+2.*error,-plant.torque[:14],plant.torque[:14])
+            nominal = np.r_[arm, np.zeros(len(plant.wj))]
+        return bounded_acceleration(plant,data,response,nominal)

@@ -13,7 +13,7 @@ from .acceleration import JOINT_ACCELERATION_LIMIT
 PAIR_NAME="gripper_contact_pad__tumbling_target_geom"
 
 
-def cylinder_front_interval(model, data, pair):
+def cylinder_front_interval(model, data, pair, outward_normal=None):
     """Bound cylinder penetration against a box using independent axis intervals.
 
     The intended face is established by the target's compiled grasp site.
@@ -26,7 +26,8 @@ def cylinder_front_interval(model, data, pair):
             model.geom_type[box] != mujoco.mjtGeom.mjGEOM_BOX):
         return None
     axes = data.geom_xmat[box].reshape(3,3)
-    n = -data.site_xmat[site_id(model,"target_grasp_site")].reshape(3,3)[:,2]
+    n = (-data.site_xmat[site_id(model,"target_grasp_site")].reshape(3,3)[:,2]
+         if outward_normal is None else outward_normal)
     box_normal=axes.T@n
     j=int(np.argmax(abs(box_normal)))
     polarity=np.sign(box_normal[j])
