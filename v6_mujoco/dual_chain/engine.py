@@ -206,6 +206,7 @@ def run(name,cfg):
         latches, refusals = [], []
         both_since = None
         absolute_since = None
+        absolute_position_B = None
         status = "RUNNING"
         error = None
         try:
@@ -226,6 +227,8 @@ def run(name,cfg):
                 if (cfg["mode"]!="relative" and both_since is not None and absolute_since is None and
                         app.q_hold is not None and d.time-both_since>=cfg["relative_before_absolute_s"]-1e-9):
                     absolute_since = float(d.time)
+                    if wheel_limit is not None and cfg.get("wheel_hold_translation",False):
+                        absolute_position_B = energy["T_BT"][:3,3].copy()
                     print(f"t={d.time:.3f} absolute control with {m.nu} internal actuators",flush=True)
                 finish_base = both_since if cfg["mode"]=="relative" else absolute_since
                 finished = finish_base is not None and d.time-finish_base>=cfg["post_s"]-1e-9
@@ -245,7 +248,7 @@ def run(name,cfg):
                     if absolute_since is None:
                         command = app.command(copy(d),before,loads,M,response[0],energy,both_since)
                     else:
-                        command = allocate(plant,d,before,loads,response,app.q_hold,wheel_limit)
+                        command = allocate(plant,d,before,loads,response,app.q_hold,wheel_limit,absolute_position_B)
                     if command is None:
                         status = "PREDICTED_ACCELERATION_INFEASIBLE"
                 if status=="RUNNING":
@@ -294,5 +297,6 @@ def run(name,cfg):
         if not trace or error:
             raise RuntimeError(error or status)
         result = evaluate(trace,status,latches,cfg,app.q_hold,absolute_since)
-        write(folder/"qualification.json",dict(**result,raw_index_sha256=sha(folder/"raw/index.json")))
+        write(folder/"qualification.json",dict(**result,raw_index_sha256=sha(folder/"raw/index.json"),
+              absolute_position_reference_B_m=absolute_position_B))
     return result

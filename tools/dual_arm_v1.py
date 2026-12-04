@@ -60,6 +60,7 @@ def main():
     p.add_argument("--no-shape",action="store_true")
     p.add_argument("--mode",choices=("relative","absolute","wheels"),default="relative")
     p.add_argument("--momentum-source",default="DUAL_V1_03_absolute")
+    p.add_argument("--wheel-rate-only",action="store_true")
     args=p.parse_args()
     if args.action=="check":
         check()
@@ -85,7 +86,8 @@ def main():
         cfg.update(momentum_sizing_source=name,measured_storage_requirement_kg_m2_s=H,
                    wheel_speed_limit_rad_s=max_speed,wheel_inertia_kg_m2=inertia,
                    wheel_ring_radius_m=radius,wheel_mass_kg=inertia/radius**2,
-                   each_wheel_angular_capacity_kg_m2_s=inertia*max_speed)
+                   each_wheel_angular_capacity_kg_m2_s=inertia*max_speed,
+                   wheel_hold_translation=not args.wheel_rate_only)
     result=run(args.name,cfg)
     print(result["status"],result["qualified"],result["qualified_absolute"],result["end_time_s"],flush=True)
 

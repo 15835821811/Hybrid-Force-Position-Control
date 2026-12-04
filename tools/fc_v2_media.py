@@ -117,7 +117,7 @@ def plots(folder, trace, qualification, components):
     finish(fig, axes, "angular_motion_and_momentum.png")
 
 
-def video(folder, real, trace):
+def video(folder, real, trace, *, label_at=None):
     ffmpeg = shutil.which("ffmpeg")
     ffprobe = shutil.which("ffprobe")
     if ffmpeg is None or ffprobe is None:
@@ -163,7 +163,10 @@ def video(folder, real, trace):
                 frame = Image.fromarray(renderer.render())
                 draw = ImageDraw.Draw(frame)
                 draw.rectangle((0, height-30, width, height), fill=(14, 23, 34))
-                label = f"t = {t[i]:06.3f} s     {Stage(int(trace['stage'][i])).name}     interface load {trace['rho_load'][i]:.3f}"
+                if label_at is None:
+                    label = f"t = {t[i]:06.3f} s     {Stage(int(trace['stage'][i])).name}     interface load {trace['rho_load'][i]:.3f}"
+                else:
+                    label = label_at(i)
                 draw.text((12, height-25), label, fill=(240, 244, 251), font=font)
                 encoder.stdin.write(frame.tobytes())
             encoder.stdin.close()

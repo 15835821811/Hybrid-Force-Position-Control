@@ -1,7 +1,11 @@
 """Absolute angular deceleration with internal torque and bilateral wrench constraints."""
 
+import mujoco
 import numpy as np
 from scipy.optimize import LinearConstraint, minimize
+
+from v6_mujoco.adaptive_capture.contracts import skew
+from v6_mujoco.mission_audit.physics import point_jacobian
 
 
 WORLD_RATE_LIMIT = np.deg2rad(.005)
@@ -16,7 +20,28 @@ def wrench_response(plant, ports, derivative, weld_J, eq_ids):
     return np.vstack(rows)
 
 
-def allocate(plant, data, ports, load, response, q_hold, wheel_limit=None):
+def translation_hold(plant, data, fixed_position_B):
+    """Relative COM acceleration after removing base translation and rotation."""
+    m = plant.model
+    b,t = plant.base,plant.target
+    p_b,p_t = data.xpos[b],data.xipos[t]
+    B,T = (point_jacobian(m,data,body,p) for body,p in ((b,p_b),(t,p_t)))
+    D=[]
+    for body,p in ((b,p_b),(t,p_t)):
+        jv,jw=np.zeros((3,m.nv)),np.zeros((3,m.nv))
+        mujoco.mj_jacDot(m,data,jv,jw,p,body)
+        D.append(np.vstack((jv,jw))@data.qvel)
+    r = p_t-p_b
+    rdot = (T[:3]-B[:3])@data.qvel
+    w = B[3:]@data.qvel
+    vrel = rdot-np.cross(w,r)
+    J = T[:3]-B[:3]+skew(r)@B[3:]
+    bias = D[1][:3]-D[0][:3]+skew(r)@D[0][3:]-np.cross(w,rdot)-np.cross(w,vrel)
+    desired = 2.*(data.xmat[b].reshape(3,3)@fixed_position_B-r)-4.5*vrel
+    return J,desired-bias
+
+
+def allocate(plant, data, ports, load, response, q_hold, wheel_limit=None, translation_reference=None):
     A,D,J,ids = response
     vj,tv,bv = plant.vj,plant.tv,plant.bv
     m = plant.model
@@ -40,11 +65,18 @@ def allocate(plant, data, ports, load, response, q_hold, wheel_limit=None):
 
     angular(plant.target,tv,45.)
     target_joint_accel = -2.*data.qvel[vj]
+    joint_weight = .14
     if wheel_limit is not None:
         angular(plant.base,bv,45.)
         target_joint_accel += 2.*(q_hold-data.qpos[plant.qj])
-    matrices.extend((.14*A[vj],.5*internal_W,.06*np.eye(m.nu)))
-    targets.extend((.14*(target_joint_accel-accel_bias[vj]),-.5*internal_bias,np.zeros(m.nu)))
+    if translation_reference is not None:
+        Jv, ref = translation_hold(plant,data,translation_reference)
+        matrices.append(35.*Jv@A)
+        targets.append(35.*(ref-Jv@accel_bias))
+        target_joint_accel -= 4.*data.qvel[vj]
+        joint_weight = .75
+    matrices.extend((joint_weight*A[vj],.5*internal_W,.06*np.eye(m.nu)))
+    targets.extend((joint_weight*(target_joint_accel-accel_bias[vj]),-.5*internal_bias,np.zeros(m.nu)))
     M,z=np.vstack(matrices),np.concatenate(targets)
     candidate = np.linalg.lstsq(M,z,rcond=None)[0]
 
