@@ -2,6 +2,7 @@
 
 import traceback
 from contextlib import ExitStack
+from copy import copy
 
 import mujoco
 import numpy as np
@@ -78,12 +79,32 @@ def sample_state(observ,physical,app,packet,proposal,cmd_mask,latch,truth_ready)
         reference_joint_rad=app.qref, reference_joint_speed_rad_s=app.vel)
 
 
+def check_proposal(real, app, command, latch, safety, initial):
+    """Independently reject a command before changing live actuator or latch state."""
+    preview = copy(real)
+    preview.data = copy(real.data)
+    preview.data.ctrl[:] = command
+    if not latch:
+        return safety.evaluate(preview.data, safety_observe(preview, app), initial)
+
+    m = real.model
+    pad_ids = pads(m)
+    contact_type = m.geom_contype[pad_ids].copy()
+    contact_affinity = m.geom_conaffinity[pad_ids].copy()
+    try:
+        preview.latch()
+        return safety.evaluate(preview.data, safety_observe(preview, app), initial)
+    finally:
+        m.geom_contype[pad_ids] = contact_type
+        m.geom_conaffinity[pad_ids] = contact_affinity
+
+
 def analyze(a,event_list,status,cfg,contract):
     events=[e for e in event_list if e["type"]=="LATCH_APPLIED"]
     latch_time=events[0]["time_s"] if events else None
     cap=capture_summary(a,latch_time,events)
-    load_fraction=float(np.max(a["rho_load"]))
-    exec_count=int(np.count_nonzero(a["command_executed"]))
+    executed=a["command_executed"]
+    exec_count=int(np.count_nonzero(executed))
     held=[row for row in event_list if row["type"]=="HOLD_STARTED"]
     post=None
     if latch_time is not None:
@@ -101,19 +122,37 @@ def analyze(a,event_list,status,cfg,contract):
             if not post["checks"]["fixed_HOLD_joint_drift"]:
                 post["status"]="FAIL"
     phys=dict(a,capture_ep_W=a["face_ep_W"],capture_eR_G=a["face_eR_G"])
+    interval_fields={key for key in a if key.startswith("interval_end_")}
+    for key in interval_fields:
+        if exec_count:
+            phys[key]=a[key][executed]
+        else:
+            del phys[key]
     dt=cfg["dt"]
     acc=safety_summary(phys,contract)
     momentum={key:float(np.max(np.linalg.norm(a[key]-a[key][0],axis=1))) for key in ("P_W","H_C_W")}
     contact=np.flatnonzero(a["contact_count"]>0)
+    strict = "joint_acceleration_design_rad_s2" in cfg["mission"]["full_chain"]
+    if strict:
+        acc["acceleration_scope"]="Independent sampled 4 rad/s² limit on both sides of each applied interval"
+    safety_status=acc["status" if strict else "checked_safety_subset"]
+    peak=int(np.argmax(a["rho_load"]))
+    load_fraction,load_time,wrench=a["rho_load"][peak],a["time_s"][peak],a["wrench_G"][peak]
+    if "interval_end_rho_load" in phys:
+        end_peak=int(np.argmax(phys["interval_end_rho_load"]))
+        if phys["interval_end_rho_load"][end_peak]>load_fraction:
+            load_fraction=phys["interval_end_rho_load"][end_peak]
+            load_time=phys["interval_end_time_s"][end_peak]
+            wrench=phys["interval_end_wrench_G"][end_peak]
     qualify=(status=="COMPLETED" and cap.get("physical_pad_face",{}).get("status")=="PASS" and
         post is not None and post["status"]=="PASS" and load_fraction<=1 and
-        acc["checked_safety_subset"]=="PASS" and bool(held))
-    peak=int(np.argmax(a["rho_load"]))
+        safety_status=="PASS" and bool(held))
     return dict(status=status,qualified=qualify,end_time_s=float(a["time_s"][-1]),
         plant_steps=exec_count,first_contact_s=float(a["time_s"][contact[0]]) if len(contact) else None,
         latch_time_s=latch_time,capture=cap,post=post,load_fraction_peak=load_fraction,
-        load_peak_time_s=float(a["time_s"][peak]),load_peak_wrench_G=a["wrench_G"][peak],
-        safety=acc,momentum_maximum_drift=momentum,dt=dt,stages=event_list)
+        load_peak_time_s=float(load_time),load_peak_wrench_G=wrench,
+        safety=acc,momentum_maximum_drift=momentum,dt=dt,stages=event_list,
+        energy=energy_summary(phys) if exec_count==len(a["time_s"])-1 else None)
 
 
 def trial(name,cfg,controller_factory=FullChainController):
@@ -130,7 +169,8 @@ def trial(name,cfg,controller_factory=FullChainController):
         app=controller_factory(cfg["prior"],mission)
         front=SensorFrontend(cfg["sensors"])
         observ=CandidateObserver(m)
-        safety=SafetyCheck(m)
+        strict="joint_acceleration_design_rad_s2" in mission["full_chain"]
+        safety=SafetyCheck(m,enforce_joint_acceleration=strict)
         pad_row=next(i for i,p in enumerate(observ.pairs) if p.name==safety.pair.name)
         clock=ConfirmationWindow(dt,mission["capture_confirmation_s"])
         journal=Journal(dest/"raw")
@@ -172,17 +212,19 @@ def trial(name,cfg,controller_factory=FullChainController):
                     events.append(dict(type="STAGE",stage=stage.name,time_s=t))
                     if app.hold_q is not None:
                         events.append(dict(type="HOLD_STARTED",time_s=t,fixed_q_rad=app.hold_q))
-                if request and outgoing:
-                    event=event_check(real,observ,ctrl=tau)
-                    event["type"]="LATCH_APPLIED"
-                    events.append(event)
-                    physical_latch=t
                 if outgoing:
-                    d.ctrl[:]=tau
-                    applied_safety,native,certified=safety.evaluate(d,safety_observe(real,app),initial)
-                    if applied_safety[0]:
-                        stop,detail=applied_safety
+                    proposal_safety,proposal_native,proposal_certified=check_proposal(real,app,tau,request,safety,initial)
+                    if proposal_safety[0]:
+                        stop,detail=proposal_safety
                         outgoing=False
+                    else:
+                        if request:
+                            event=event_check(real,observ,ctrl=tau)
+                            event["type"]="LATCH_APPLIED"
+                            events.append(event)
+                            physical_latch=t
+                        d.ctrl[:]=tau
+                        native,certified=proposal_native,proposal_certified
                 physical=observ.observe(d,H0)
                 if np.isfinite(certified):
                     physical["collision_distances_m"][pad_row]=certified
@@ -194,6 +236,7 @@ def trial(name,cfg,controller_factory=FullChainController):
                 row["pad_shell_distance_certified_m"]=certified
                 if outgoing:
                     real.step(tau)
+                row.update({"interval_end_"+key:value for key,value in observ.dynamics(d,d.ctrl).items()})
                 row["command_executed"]=outgoing
                 journal.append(row)
                 if i%500==0 or stop!="RUNNING":

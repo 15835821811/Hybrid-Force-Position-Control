@@ -7,6 +7,8 @@ from tools.g1_online_truth import safety as original_safety
 from v6_mujoco.geometry_capture.design import extra_pairs
 from v6_mujoco.model import site_id
 
+from .acceleration import JOINT_ACCELERATION_LIMIT
+
 
 PAIR_NAME="gripper_contact_pad__tumbling_target_geom"
 
@@ -44,8 +46,9 @@ def cylinder_front_interval(model, data, pair):
 
 
 class SafetyCheck:
-    def __init__(self,model):
+    def __init__(self,model,*,enforce_joint_acceleration=False):
         self.model=model
+        self.enforce_joint_acceleration=enforce_joint_acceleration
         self.idx,self.pair=next((i,p) for i,p in enumerate(extra_pairs(model)) if p.name==PAIR_NAME)
         self.data=mujoco.MjData(model)
 
@@ -55,10 +58,14 @@ class SafetyCheck:
         mujoco.mj_kinematics(self.model,self.data)
         actual=cylinder_front_interval(self.model,self.data,self.pair)
         native=float(observation["extra_pair_distances_m"][self.idx])
-        if actual is None:
-            return original_safety(observation,initial,self.model),native,np.nan
-        distance,_=actual
-        distances=np.asarray(observation["extra_pair_distances_m"]).copy()
-        distances[self.idx]=distance
-        corrected=dict(observation,extra_pair_distances_m=distances)
-        return original_safety(corrected,initial,self.model),native,distance
+        distance=np.nan
+        if actual is not None:
+            distance,_=actual
+            distances=np.asarray(observation["extra_pair_distances_m"]).copy()
+            distances[self.idx]=distance
+            observation=dict(observation,extra_pair_distances_m=distances)
+        result=original_safety(observation,initial,self.model)
+        if (result[0] is None and self.enforce_joint_acceleration and
+                np.max(abs(observation["joint_acceleration_rad_s2"]))>JOINT_ACCELERATION_LIMIT+1e-8):
+            result=("JOINT_ACCELERATION_LIMIT", "Actual joint acceleration exceeds 4 rad/s²")
+        return result,native,distance

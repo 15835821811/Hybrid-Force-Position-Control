@@ -20,6 +20,7 @@ class BrakeGovernor:
         self.physical_interface=physical_interface
         self.models=[compile_known(prior,solver_tolerance,physical_interface=physical_interface) for _ in range(3)];self.damping=damping;self.alpha=1.;self.log=[];self.spec=default_model_spec();self.center=None
         self.tool_site=PHYSICAL_SITE if physical_interface else 'postgrasp_tool_interface'
+        self.command_filter=None
         if physical_interface:
             for m,d in self.models:
                 PhysicalInterface.from_model(m,d)
@@ -40,7 +41,13 @@ class BrakeGovernor:
                 it=mujoco.mj_name2id(m,mujoco.mjtObj.mjOBJ_SITE,self.tool_site)
                 ig=mujoco.mj_name2id(m,mujoco.mjtObj.mjOBJ_SITE,TARGET_SITE)
                 for step in range(11):
-                    d.ctrl[:]=np.clip(-alpha*self.damping*d.qvel[vj],-self.spec.torque_limits_nm,self.spec.torque_limits_nm);mujoco.mj_forward(m,d)
+                    command=np.clip(-alpha*self.damping*d.qvel[vj],-self.spec.torque_limits_nm,self.spec.torque_limits_nm)
+                    if self.command_filter is not None:
+                        command=self.command_filter(d,command)
+                        if command is None:
+                            safe=False
+                            break
+                    d.ctrl[:]=command;mujoco.mj_forward(m,d)
                     obs=interface_observation(m,d,'postgrasp_latch',self.tool_site,TARGET_SITE)
                     # Fixed site relation is identity. Euclidean gap / physical rotation.
                     p=np.linalg.norm(d.site_xpos[it]-d.site_xpos[ig]);r=Rotation.from_matrix(d.site_xmat[it].reshape(3,3).T@d.site_xmat[ig].reshape(3,3)).magnitude()

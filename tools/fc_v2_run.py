@@ -6,19 +6,25 @@ import json
 import numpy as np
 
 from tools.g1_candidate_common import plant
-from tools.g1_e1_common import S02, R01, R2, H1
+from tools.g1_e1_common import R2
 from v6_mujoco.adaptive_capture.contracts import SensorPacket, PoseObservation
 from v6_mujoco.full_chain.book import OUT, ROOT, git, load, operation, sha, write
 from v6_mujoco.full_chain.engine import decode_packet, packet_fields, stop_event, trial
 from v6_mujoco.full_chain.journal import Journal
 
 
-CASES={"R01":R01,"S02":S02,"H1":H1}
+ONLINE=ROOT/"output/g1_online_physical_interface/engines"
+CASES={
+    "R01":ONLINE/"N209/runs/N209_R01",
+    "S02":ONLINE/"S02/runs/S02_E0_C2",
+    "H1":ROOT/"output/g1_weld_candidate/engines/N209/runs/N209_R04",
+}
+VARIANTS=("continuous_sync_v1", "acceleration_governed_v1")
 
 
 def check_boundary():
     src=R2/"audited_runs/S02_E0_C2/audit_trace.npz"
-    cfg=load(S02/"config.json")
+    cfg=load(CASES["S02"]/"config.json")
     with operation("003_numeric_boundary_and_fixed_input","diagnostic") as counter:
         real=plant(cfg)
         counter["model"]=real.model
@@ -66,6 +72,8 @@ def config(scene,seconds,variant):
     mission["full_chain"]=dict(sync_progress_s=7.78,contact_force_N=.05,
         force_admittance_m_s_n=.001,max_latch_normal_force_n=2.,
         contact_speed_m_s=.00030,max_seek_compression_m=.00005,normal_velocity_tau_s=.025)
+    if variant=="acceleration_governed_v1":
+        mission["full_chain"]["joint_acceleration_design_rad_s2"]=3.7
     cfg["V2"]=dict(scene=scene,variant=variant,seconds_after_capture=seconds,
              sensors="existing public Frontend and estimator",from_home=True,
              model_sha256=sha(ROOT/"models/flexiv_rizon4s_n206_g1_physical_latch_scene.xml"),
@@ -79,7 +87,7 @@ def main():
     p.add_argument("--name")
     p.add_argument("--scene",choices=tuple(CASES),default="R01")
     p.add_argument("--post",choices=(20,60),type=int,default=20)
-    p.add_argument("--variant",default="continuous_sync_v1")
+    p.add_argument("--variant",choices=VARIANTS,default="acceleration_governed_v1")
     a=p.parse_args()
     if a.action=="check":
         check_boundary()
@@ -88,8 +96,16 @@ def main():
     assert load(OUT/"support_face_regression.json")["status"]=="PASS"
     assert a.name and a.name.replace("_","").isalnum()
     if a.scene!="R01" or a.post==60:
-        previous=(d/"qualification.json" for d in (OUT/"runs").iterdir())
-        assert any(load(path)["qualified"] for path in previous if path.is_file()),"qualified R01 required"
+        passed=set()
+        for path in (OUT/"runs").glob("*/qualification.json"):
+            result=load(path)
+            record=load(path.with_name("config.json"))["V2"]
+            if (result["qualified"] and result["safety"]["status"]=="PASS" and
+                    record["variant"]==a.variant and record["seconds_after_capture"]==20):
+                passed.add(record["scene"])
+        assert "R01" in passed,"qualified R01 with the same control variant required"
+        if a.post==60:
+            assert a.scene in passed,"same-scene 20 s capture, safety and momentum pass required"
     r=trial(a.name,config(a.scene,a.post,a.variant))
     print(json.dumps(dict(status=r["status"],time_s=r["end_time_s"],qualified=r["qualified"],
                          latch_time_s=r["latch_time_s"],peak_rho=r["load_fraction_peak"])),flush=True)

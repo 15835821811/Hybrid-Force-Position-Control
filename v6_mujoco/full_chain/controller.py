@@ -14,6 +14,8 @@ from v6_mujoco.mission_audit.common import G5
 from v6_mujoco.postgrasp.physics import body_jacobian
 from v6_mujoco.run import servo_torque
 
+from .acceleration import WeldAccelerationGovernor
+
 
 class Stage(IntEnum):
     APPROACH = 0
@@ -39,6 +41,12 @@ class FullChainController(FeasibleController):
             self.predictor=SnapshotProgressGovernor(self)
         self.stage=Stage.APPROACH
         self.settings=cfg["full_chain"]
+        limit = self.settings.get("joint_acceleration_design_rad_s2")
+        self.weld_acceleration = None
+        if limit is not None:
+            self.run = replace(self.run, servo_acceleration_limit_rad_s2=limit)
+            self.weld_acceleration = WeldAccelerationGovernor(self.governor.models, self.spec, limit)
+            self.governor.command_filter = self.weld_acceleration.project
         self.sync_start=None
         self.seek_gap=0.
         self.normal_rate=0.
@@ -92,10 +100,11 @@ class FullChainController(FeasibleController):
                 from v6_mujoco.adaptive_capture.momentum_regressor import parameters
                 pi=parameters(self.prior["mass_kg"],self.prior["com_m"],self.prior["inertia_com_kg_m2"])
             if self.governor.choose(packet,estimate,pi):
+                tau = self.damping(packet)
                 self.latch_time=packet.time
                 self.stage=Stage.LATCH_TRANSITION
                 self.phase="GRASP_VERIFY"
-                return self.damping(packet),True
+                return tau,True
         if packet.contact:
             rate=self.settings["force_admittance_m_s_n"]*(self.contact_force-self.settings["contact_force_N"])
             max_speed=self.settings["contact_speed_m_s"]
@@ -158,8 +167,13 @@ class FullChainController(FeasibleController):
         return tau
 
     def damping(self, packet):
-        return np.clip(-self.governor.alpha*DAMPING*packet.joint_velocity,
-                       -self.spec.torque_limits_nm,self.spec.torque_limits_nm)
+        command = np.clip(-self.governor.alpha*DAMPING*packet.joint_velocity,
+                          -self.spec.torque_limits_nm,self.spec.torque_limits_nm)
+        if self.weld_acceleration is not None:
+            command = self.weld_acceleration.project(self.data, command)
+            if command is None:
+                self.stop("ACCELERATION_PREDICTION_REJECTED")
+        return command
 
     def brake(self, packet, estimate, task_tick):
         elapsed=packet.time-self.latch_time
