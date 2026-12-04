@@ -9,13 +9,14 @@ from v6_mujoco.dual_chain.model import DualPlant
 from v6_mujoco.full_chain.journal import read
 
 
-def replay(name):
+def replay(name,tag=None):
     path=OUT/"runs"/name
     config=load(path/"config.json")
     trace=read(path/"raw")
     source=path/"model.xml"
     assert sha(source)==config["model_id"]
-    with operation("replay_"+name,"replay"):
+    suffix="" if tag is None else f"_{tag}"
+    with operation("replay_"+name+suffix,"replay"):
         p=DualPlant(source.read_text(encoding="utf-8"),config["target_omega_body_rad_s"])
         m,d=p.model,p.data
         errors=np.zeros(3)
@@ -35,7 +36,7 @@ def replay(name):
             if trace["command_executed"][i]:
                 p.step(trace["ctrl_nm"][i])
         assert not trace["command_executed"][-1]
-        write(path/"replay_actuator.json",dict(status="PASS",last_time_s=float(d.time),activated_ports=events,
+        write(path/f"replay_actuator{suffix}.json",dict(status="PASS",last_time_s=float(d.time),activated_ports=events,
               fixed_input_steps=int(trace["command_executed"].sum()),qpos_qvel_time_max_error=errors,
               raw_index_sha256=sha(path/"raw/index.json"),model_id=p.model_id))
     print(name,"actuator replay PASS",flush=True)
@@ -44,4 +45,8 @@ def replay(name):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("name")
-    replay(p.parse_args().name)
+    p.add_argument("--receipt-tag")
+    args=p.parse_args()
+    if args.receipt_tag and not args.receipt_tag.replace("_","").isalnum():
+        p.error("receipt tag must contain only letters, digits and underscores")
+    replay(args.name,args.receipt_tag)

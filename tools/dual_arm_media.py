@@ -88,13 +88,16 @@ def plots(path,a,q,has_wheels):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("name")
+    parser.add_argument("--output-name",default="media")
     args=parser.parse_args()
+    if not args.output_name.replace("_","").isalnum():
+        parser.error("output name must contain only letters, digits and underscores")
     run=OUT/"runs"/args.name
     a=read(run/"raw")
     q=load(run/"qualification.json")
     cfg=load(run/"config.json")
     real=DualPlant((run/"model.xml").read_text(encoding="utf-8"),cfg["target_omega_body_rad_s"])
-    out=run/"media"
+    out=run/args.output_name
     out.mkdir()
     plots(out,a,q,bool(len(real.wj)))
     for k,body in (("T_WB",real.base),("T_WT",real.target)):
@@ -102,10 +105,12 @@ def main():
         a[k]=np.broadcast_to(np.eye(4),(len(a["time_s"]),4,4)).copy()
         a[k][:,:3,3]=a["qpos"][:,j:j+3]
 
+    absolute=a.get("absolute_control",np.zeros(len(a["time_s"]),dtype=bool))
+
     def label(i):
         t=float(a["time_s"][i])
         omega=float(np.rad2deg(np.linalg.norm(a["twist_T_W"][i,3:])))
-        phase="ABSOLUTE" if a.get("absolute_control",np.zeros(len(a["time_s"]),dtype=bool))[i] else "RELATIVE"
+        phase="ABSOLUTE" if absolute[i] else "RELATIVE"
         count=int(np.count_nonzero(a["eq_active"][i]))
         return f"t = {t:06.3f} s    {phase if count==2 else 'CAPTURE'}    {count}/2 latches    target {omega:.4f} deg/s"
 
