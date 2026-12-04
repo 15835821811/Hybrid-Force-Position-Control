@@ -6,11 +6,11 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from v6_mujoco.adaptive_capture.contracts import SensorPacket
+from v6_mujoco.adaptive_capture.contracts import SensorPacket, skew
 from v6_mujoco.adaptive_capture.sensors import SensorFrontend
 from v6_mujoco.feasible_capture.estimator_adapter import TimedEstimator
 
-from .dynamics import grasp_block, interfaces, port_loads
+from .dynamics import grasp_block, interfaces, mass_matrix, port_loads
 from .model import DualPlant
 
 
@@ -86,6 +86,17 @@ class PublicPrediction:
         d.qacc_warmstart[:]=0.
         mujoco.mj_forward(m,d)
         ports=interfaces(plant,d)
+        if np.any(public.welds):
+            # Replace the estimated weld's spring-force bias with the measured
+            # wrench pair at the same datum. The torque sensitivity still comes
+            # from the known bilateral model. No plant acceleration is supplied.
+            generalized=np.zeros(m.nv)
+            for port,wrench in zip(ports,public.port_wrench_W):
+                relative=port.relative_J.copy()
+                tool_angular=relative[3:]+port.target_J[3:]
+                relative[:3]-=skew(port.p_error)@tool_angular
+                generalized-=relative.T@wrench
+            d.qacc[:]=np.linalg.solve(mass_matrix(m,d),d.qfrc_actuator+d.qfrc_passive-d.qfrc_bias+generalized)
         G=np.hstack([grasp_block(p.target_p-e.p) for p in ports])
         rho=np.linalg.norm(public.port_wrench_W[:,:3],axis=1)/50+np.linalg.norm(public.port_wrench_W[:,3:],axis=1)/2
         measurements=dict(contacts=public.port_contact,normal_N=public.port_normal_N,
