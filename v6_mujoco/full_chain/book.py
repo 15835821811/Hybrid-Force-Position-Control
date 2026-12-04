@@ -43,7 +43,24 @@ def initialize():
 
 def receipts():
     directory = OUT / "operations"
-    return [load(p / "result.json") for p in sorted(directory.iterdir())] if directory.exists() else []
+    items = []
+    if not directory.exists():
+        return items
+    for operation_dir in sorted(directory.iterdir()):
+        result_file = operation_dir / "result.json"
+        item = load(result_file)
+        reconciliation = operation_dir / "step_reconciliation.json"
+        if reconciliation.is_file():
+            correction = load(reconciliation)
+            counts = correction["steps"]
+            if (correction["original_receipt_sha256"] != sha(result_file)
+                    or sum(counts.values()) != sum(item["steps"].values())
+                    or any(count < 0 for count in counts.values())):
+                raise ValueError(f"Invalid step reconciliation for {item['name']}")
+            item["reported_steps"] = item["steps"]
+            item["steps"] = counts
+        items.append(item)
+    return items
 
 
 def totals(items):
@@ -94,7 +111,10 @@ def operation(name, kind):
             raise BudgetExhausted("registered single-arm integration or wall budget exhausted")
         label = kind
         if kind in {"formal", "replay"}:
-            label = (kind if model is plant["model"] else "prediction")
+            registered_model = plant["model"]
+            if registered_model is None:
+                registered_model = plant.get("plant_model")  # Legacy pilot factory binding.
+            label = kind if model is registered_model else "prediction"
         counts[label] += nstep
         return actual_step(model, data, nstep)
 
