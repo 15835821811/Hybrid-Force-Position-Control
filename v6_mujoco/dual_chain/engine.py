@@ -208,7 +208,7 @@ def run(name,cfg):
              dt=m.opt.timestep,sensing="TIMESTAMPED_PUBLIC_EKF" if public else "IDEAL_PUBLIC_DEVELOPMENT",mass_kg=m.body_mass,
              actuator_dofs=plant.vdrive,clearance_pairs=[p.name for p in plant.collision_pairs]))
         app = DualController(control_plant,cfg["gap_m"],shape_enabled=cfg["shape_enabled"],
-                             force_enabled=cfg.get("force_enabled",True))
+                             force_enabled=cfg.get("force_enabled",True),shape_coordinate=cfg.get("shape_coordinate","posture"))
         truth_window = [ConfirmationWindow(m.opt.timestep,.04) for _ in range(2)]
         wheel_limit = cfg.get("wheel_speed_limit_rad_s")
         check = Truth(plant,wheel_limit)
@@ -332,6 +332,9 @@ def run(name,cfg):
                                sensor_position_W=pose.position if pose else np.full(3,np.nan),
                                sensor_orientation_W=pose.rotation if pose else np.full((3,3),np.nan),
                                measured_wrench_W=packet.port_wrench_W,measured_contact=packet.port_contact)
+                if app.arm_angles is not None:
+                    row.update(arm_shape_angle_actual_rad=app.arm_angles.observe(d),
+                               arm_shape_angle_reference_rad=app.arm_angles.geometry_reference)
                 journal.append(row)
                 if round(d.time/m.opt.timestep)%500==0 or not outgoing:
                     print(f"t={d.time:.3f}, welds={len(latches)}, rho={max(loads['rho']):.5f}, {status}",flush=True)

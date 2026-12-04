@@ -59,6 +59,7 @@ def main():
     p.add_argument("action",choices=("check","run"))
     p.add_argument("--name")
     p.add_argument("--no-shape",action="store_true")
+    p.add_argument("--shape-coordinate",choices=("geometric","posture"),default="geometric")
     p.add_argument("--position-only",action="store_true",help="Disable only normal force admittance")
     p.add_argument("--mode",choices=("relative","absolute","wheels"),default="relative")
     p.add_argument("--post",type=int,choices=(20,22,60))
@@ -73,7 +74,7 @@ def main():
     assert load(OUT/"model_check.json")["status"]=="PASS"
     cfg=dict(gap_m=GAP,target_omega_body_rad_s=OMEGA,capture_deadline_s=4.,
              post_s=20.,shape_enabled=not args.no_shape,force_enabled=not args.position_only,
-             mode=args.mode,sensing_mode=args.sensing)
+             shape_coordinate=args.shape_coordinate,mode=args.mode,sensing_mode=args.sensing)
     if args.sensing=="public":
         cfg.update(sensors=PUBLIC_SENSOR_SETTINGS,estimator=ESTIMATOR_SETTINGS)
     if args.mode!="relative":

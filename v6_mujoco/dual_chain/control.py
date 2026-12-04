@@ -9,6 +9,7 @@ from v6_mujoco.mission_audit.common import CAPTURE_LIMITS, G5
 
 from .dynamics import closed_response, generalized_velocity
 from .model import SEED_JOINTS
+from .shape import DualArmShape
 
 
 def bounded_acceleration(plant, data, response, command, limit=3.65):
@@ -37,11 +38,12 @@ def damped_inverse(matrix, damping):
 class DualController:
     """Ideal public rigid-body measurements for the first development scenario."""
 
-    def __init__(self, plant, gap, *, shape_enabled=True, force_enabled=True):
+    def __init__(self, plant, gap, *, shape_enabled=True, force_enabled=True, shape_coordinate="posture"):
         self.plant = plant
         self.gap = gap
         self.shape_enabled = shape_enabled
         self.force_enabled = force_enabled
+        self.arm_angles=DualArmShape(plant) if shape_enabled and shape_coordinate=="geometric" else None
         self.confirmation = [ConfirmationWindow(plant.model.opt.timestep, .04) for _ in range(2)]
         self.q_hold = None
         self.hold_since = None
@@ -81,7 +83,10 @@ class DualController:
             desired.extend(np.r_[linear, 18.*port.r_error])
         inverse = damped_inverse(G, .001)
         v = inverse@(np.asarray(desired)-drift)
-        if self.shape_enabled:
+        if self.arm_angles is not None:
+            correction,_,_=self.arm_angles.correction(data,G,v)
+            v+=correction
+        elif self.shape_enabled:
             q = data.qpos[plant.qj]
             posture = 1.2*(np.tile(SEED_JOINTS,2)-q)
             v += (np.eye(14)-inverse@G)@posture
