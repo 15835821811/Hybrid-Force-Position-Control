@@ -67,7 +67,7 @@ def port_loads(plant, data, observations):
     m = plant.model
     masks = np.zeros((2, data.nefc), dtype=bool)
     equality = data.efc_type == mujoco.mjtConstraint.mjCNSTR_EQUALITY
-    contact_row = data.efc_type >= mujoco.mjtConstraint.mjCNSTR_CONTACT_FRICTIONLESS
+    contact_row = data.efc_type >= int(mujoco.mjtConstraint.mjCNSTR_CONTACT_FRICTIONLESS)
     J = constraint_jacobian(m, data)
     active_contact = np.zeros(2, dtype=bool)
     normal = np.zeros(2)

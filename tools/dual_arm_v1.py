@@ -59,7 +59,7 @@ def main():
     p.add_argument("--name")
     p.add_argument("--no-shape",action="store_true")
     p.add_argument("--mode",choices=("relative","absolute","wheels"),default="relative")
-    p.add_argument("--momentum-source",default="DUAL_V1_02_absolute")
+    p.add_argument("--momentum-source",default="DUAL_V1_03_absolute")
     args=p.parse_args()
     if args.action=="check":
         check()
