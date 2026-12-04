@@ -35,6 +35,7 @@ class SnapshotProgressGovernor:
         self.qp=DiagnosticHQP(owner.spec,m,owner.hqp.pairs,shape_model(m,self.initial),
             controller_config=owner.hqp.fpmfc_config,constraint_config=owner.hqp.config)
         if self.interface is not None:self.qp.task_site=self.interface.tool
+        if owner.hqp.face_support is not None:self.qp.enable_face_support()
         self.qp.use_measured_drift=True;self.qp.prediction=True;self.qp.use_margins=True
         self.log=[];self.physics_steps=0;self.task_solves=0
     def choose(self,packet,e):
@@ -76,7 +77,7 @@ class SnapshotProgressGovernor:
                 # initial servo transient; all hard checks still run from t=0.
                 settled=d.time>=cfg['n209'].get('task_residual_startup_s',0.)-1e-12
                 if settled and (sol.primary_linear_velocity_residual_m_s>cfg['n209']['linear_residual_limit_m_s'] or sol.primary_angular_velocity_residual_rad_s>cfg['n209']['angular_residual_limit_rad_s']):reason='PREDICTED_TASK_RESIDUAL';break
-                if any(signed_distance(m,d,p)<planning_minimum(p)-1e-4 for p in h.pairs):reason='PREDICTED_GEOMETRY';break
+                if any(h.clearance_distance(d,p)<planning_minimum(p)-1e-4 for p in h.pairs):reason='PREDICTED_GEOMETRY';break
                 start=vel.copy();vel=sol.joint_velocity.copy();substep=0
             if np.any(abs(d.qvel[vj])>c.spec.velocity_limits_rad_s) or np.any(d.qpos[qj]<h.joint_lower) or np.any(d.qpos[qj]>h.joint_upper):reason='PREDICTED_JOINT_LIMIT';break
             # Predict actual pad contact wrench without subtracting numerical terms.

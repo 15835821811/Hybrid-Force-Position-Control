@@ -16,6 +16,13 @@ class NoVerifiedControl(RuntimeError):pass
 class DiagnosticHQP(MeasuredDriftHQP):
     def __init__(self,*a,**kw):
         super().__init__(*a,**kw);self.records=[];self.qps=[];self.secondary=None;self.margin_estimate=None;self.use_margins=False;self.prediction=False
+        self.face_support=None
+    def enable_face_support(self):
+        from v6_mujoco.full_chain.face_support import PadFaceSupport
+        self.face_support=PadFaceSupport(self.model)
+    def clearance_distance(self,d,pair):
+        sample=self.face_support.evaluate(d,pair) if self.face_support is not None else None
+        return signed_distance(self.model,d,pair) if sample is None else sample[0]
     def _solve_admm(self,H,g,A,l,u,x):
         result=super()._solve_admm(H,g,A,l,u,x)
         self.qps.append({'H':H.copy(),'g':g.copy(),'A':A.copy(),'l':l.copy(),'u':u.copy(),'x':result[0].copy(),'status':result[2],'iterations':result[3]})
@@ -28,9 +35,12 @@ class DiagnosticHQP(MeasuredDriftHQP):
         drift=d.qvel-mapping@d.qvel[self.dof_ids];rows=[];lower=[];minimum=2.;self.last_geometry=[]
         _,tv=joint_slices(self.model,'target_free_joint')
         for pair in self.pairs:
-            dist=signed_distance(self.model,d,pair);minimum=min(minimum,dist)
+            sample=self.face_support.evaluate(d,pair) if self.face_support is not None else None
+            dist=signed_distance(self.model,d,pair) if sample is None else sample[0]
+            minimum=min(minimum,dist)
             if dist>self.config.clearance_activation_m:continue
-            full=full_distance_gradient(self.model,d,pair);g=full@mapping;dd=float(full@drift);margin=0.
+            full=full_distance_gradient(self.model,d,pair) if sample is None else sample[1]
+            g=full@mapping;dd=float(full@drift);margin=0.
             if self.use_margins and self.margin_estimate is not None:
                 e=self.margin_estimate;J=np.zeros(12);J[:3]=full[tv][:3];J[3:6]=full[tv][3:]@e.R.T
                 J[6:9]=.02*J[:3];J[9:]=.02*J[3:6]
@@ -61,6 +71,8 @@ class FeasibleController(Controller):
         self.hqp=DiagnosticHQP(self.spec,self.model,old.pairs,self.shape,controller_config=old.fpmfc_config,constraint_config=old.config)
         self.hqp.task_site=old.task_site
         self.hqp.use_measured_drift=cfg['measured_drift']
+        if cfg.get('pad_face_support',False):
+            self.hqp.enable_face_support()
         if self.method!='B0':
             self.state_filter=TimedEstimator(cfg);self.reference=ShapedReference(self.model,self.data,cfg,self.interface)
             self.hqp.use_margins=True
