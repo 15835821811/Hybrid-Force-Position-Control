@@ -23,7 +23,7 @@ from v6_mujoco.symmetric_dual.model import JOINT_SIGNS, SCENE
 
 SINGLE_COMMIT = "63437563e894ec437ce4ce0f34032bbb2119c959"
 DUAL_COMMIT = "1d1765bdbdeb9b4c638fbf868565c3f8cb69decb"
-PREVIOUS_HOME_COMMIT = "de35b5b25057638312cdaa2ef6bfdf4fe25a7f9c"
+PREVIOUS_HOME_COMMIT = "0e170aa6ad2e591edb93f5e5b160e3de47cf269d"
 RAW = ROOT / "output/full_chain_v2/runs/R01_V2_02_continuous_sync/raw"
 
 
