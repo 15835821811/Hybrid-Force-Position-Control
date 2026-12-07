@@ -1,0 +1,201 @@
+<mujoco model="flexiv_two_side_mirror_joint_only_v2">
+  <compiler angle="radian" autolimits="true" meshdir="../assets/meshes" balanceinertia="true" />
+  <option timestep="0.002" gravity="0 0 0" integrator="RK4" iterations="50" tolerance="1e-10" />
+  <default>
+    <joint armature="0.02" damping="0.1" frictionloss="0.0" />
+    <geom condim="3" friction="0.8 0.005 0.0001" margin="0.001" contype="0" conaffinity="0" rgba="0.62 0.68 0.76 1" />
+    <motor ctrllimited="true" forcelimited="true" gear="1" />
+  </default>
+  <asset>
+    <mesh name="rizon_link0" file="rizon4s/collision/link0.stl" />
+    <mesh name="rizon_link1" file="rizon4s/collision/link1.stl" />
+    <mesh name="rizon_link2" file="rizon4s/collision/link2.stl" />
+    <mesh name="rizon_link3" file="rizon4s/collision/link3.stl" />
+    <mesh name="rizon_link4" file="rizon4s/collision/link4.stl" />
+    <mesh name="rizon_link5" file="rizon4s/collision/link5.stl" />
+    <mesh name="rizon_link6" file="rizon4s/collision/link6.stl" />
+    <mesh name="rizon_link7" file="rizon4s/collision/link7.stl" />
+    <material name="satellite_material" rgba="0.32 0.38 0.48 1" />
+    <material name="arm_material" rgba="0.72 0.75 0.80 1" />
+    <material name="target_material" rgba="0.10 0.85 0.25 0.8" />
+    <material name="target_cube_material" rgba="0.10 0.85 0.25 0.28" />
+    <material name="contact_pad_material" rgba="0.95 0.55 0.08 0.9" />
+    <mesh name="mirror_rizon_link0" file="rizon4s_symmetric_v2/collision/right_link0.stl" />
+    <mesh name="mirror_rizon_link1" file="rizon4s_symmetric_v2/collision/right_link1.stl" />
+    <mesh name="mirror_rizon_link2" file="rizon4s_symmetric_v2/collision/right_link2.stl" />
+    <mesh name="mirror_rizon_link3" file="rizon4s_symmetric_v2/collision/right_link3.stl" />
+    <mesh name="mirror_rizon_link4" file="rizon4s_symmetric_v2/collision/right_link4.stl" />
+    <mesh name="mirror_rizon_link5" file="rizon4s_symmetric_v2/collision/right_link5.stl" />
+    <mesh name="mirror_rizon_link6" file="rizon4s_symmetric_v2/collision/right_link6.stl" />
+    <mesh name="mirror_rizon_link7" file="rizon4s_symmetric_v2/collision/right_link7.stl" />
+  </asset>
+  <worldbody>
+    <light name="key" pos="1.5 -1.5 2.5" dir="-1 1 -2" diffuse="0.9 0.9 0.9" />
+    <camera name="overview" pos="2.0 -2.3 1.7" xyaxes="0.75 0.66 0 -0.30 0.34 0.89" />
+    <camera name="side" pos="0 -2.8 0.8" xyaxes="1 0 0 0 0.2 0.98" />
+    <body name="tumbling_target" pos="0.93 0 0.04" quat="0 0.7071067811865475 0.7071067811865475 0">
+      <freejoint name="target_free_joint" />
+      <inertial pos="0 0 0" mass="20" diaginertia="0.3000000000000003 1.816666666666667 1.816666666666667" />
+      <geom name="tumbling_target_geom" type="box" size="0.5 0.15 0.15" material="target_cube_material" contype="0" conaffinity="0" />
+      <site name="target_center_frame" type="sphere" size="0.006" rgba="1 0.76 0.08 1" />
+      <geom name="left_target_contact_plate" type="box" pos="0.42 -0.145 0" euler="-1.5707963267948966 0 0" size="0.05 0.05 0.005" density="0" material="contact_pad_material" contype="4" conaffinity="2" friction="0.8 0.005 0.0001" margin="0" solref="0.05 1" solimp="0.9 0.95 0.001" />
+      <site name="left_target_grasp_site" pos="0.42 -0.15 0" type="sphere" size="0.005" rgba="1 0.2 0.1 1" quat="-0.5739743329172281 0.5739743329172281 -0.4129811922499896 -0.4129811922499896" />
+      <geom name="right_target_contact_plate" type="box" pos="-0.42 -0.145 0" euler="-1.5707963267948966 0 0" size="0.05 0.05 0.005" density="0" material="contact_pad_material" contype="16" conaffinity="8" friction="0.8 0.005 0.0001" margin="0" solref="0.05 1" solimp="0.9 0.95 0.001" />
+      <site name="right_target_grasp_site" pos="-0.42 -0.15 0" type="sphere" size="0.005" rgba="1 0.2 0.1 1" quat="0.4129811922499896 -0.4129811922499896 0.5739743329172281 0.5739743329172281" />
+    </body>
+    <body name="base_link_0" pos="0 0 0">
+      <freejoint name="base_free_joint" />
+      <inertial pos="0 0 0" mass="500" diaginertia="20.83333333333333 64.56666666666666 64.56666666666666" quat="0.7071067811865477 0 0 0.7071067811865475" />
+      <geom name="satellite_base_collision" type="box" size=".25 .57 .25" material="satellite_material" quat="1 0 0 0" />
+      <site name="base_frame" type="sphere" size="0.008" rgba="0.2 0.5 1 1" />
+      <body name="left_base_link" pos="0.11 0.57 0.04" quat="0.7071067811865477 -0.7071067811865475 0 0">
+        <inertial pos="0 0 0.09" mass="3.7" diaginertia="0.02 0.02 0.01" />
+        <geom name="left_link0_collision" type="mesh" mesh="rizon_link0" material="arm_material" />
+        <body name="left_link1" pos="0 0 0.155" euler="0 0 -3.141592653589793">
+          <joint name="left_joint1" type="hinge" axis="0 0 1" range="-2.7925 2.7925" ref="0" />
+          <inertial pos="0 0.01 0.15" mass="3.7" diaginertia="0.03 0.03 0.01" />
+          <geom name="left_link1_collision" type="mesh" mesh="rizon_link1" material="arm_material" />
+          <body name="left_link2" pos="0 0.03 0.21">
+            <joint name="left_joint2" type="hinge" axis="0 1 0" range="-2.2689 2.2689" ref="0" />
+            <inertial pos="0 0.04 0.1" mass="2.7" diaginertia="0.02 0.02 0.004" />
+            <geom name="left_link2_collision" type="mesh" mesh="rizon_link2" material="arm_material" />
+            <body name="left_link3" pos="0 0.035 0.205">
+              <joint name="left_joint3" type="hinge" axis="0 0 1" range="-2.9671 2.9671" ref="0" />
+              <inertial pos="-0.01 0 0.13" mass="2.4" diaginertia="0.01 0.01 0.004" />
+              <geom name="left_link3_collision" type="mesh" mesh="rizon_link3" material="arm_material" />
+              <body name="left_link4" pos="-0.02 -0.03 0.19" euler="0 0 -3.141592653589793">
+                <joint name="left_joint4" type="hinge" axis="0 1 0" range="-1.8675 2.6878" ref="0" />
+                <inertial pos="-0.01 0.03 0.1" mass="2.4" diaginertia="0.02 0.02 0.003" />
+                <geom name="left_link4_collision" type="mesh" mesh="rizon_link4" material="arm_material" />
+                <body name="left_link5" pos="-0.02 0.025 0.195" euler="0 0 -3.141592653589793">
+                  <joint name="left_joint5" type="hinge" axis="0 0 1" range="-2.9671 2.9671" ref="0" />
+                  <inertial pos="0 0 0.13" mass="2.4" diaginertia="0.01 0.01 0.004" />
+                  <geom name="left_link5_collision" type="mesh" mesh="rizon_link5" material="arm_material" />
+                  <body name="left_link6" pos="0 0.03 0.19">
+                    <joint name="left_joint6" type="hinge" axis="0 1 0" range="-1.3963 4.5379" ref="0" />
+                    <inertial pos="-0.01 0.06 0.07" mass="2.1" diaginertia="0.01 0.01 0.004" />
+                    <geom name="left_link6_collision" type="mesh" mesh="rizon_link6" material="arm_material" />
+                    <body name="left_link7" pos="-0.055 0.07 0.11" euler="0 -1.5707963478683205 0">
+                      <joint name="left_joint7" type="hinge" axis="0 0 1" range="-2.9671 2.9671" ref="0" />
+                      <inertial pos="0 0 0.05" mass="1.4" diaginertia="0.001 0.001 0.001" />
+                      <geom name="left_link7_collision" type="mesh" mesh="rizon_link7" material="arm_material" />
+                      <body name="left_flange" pos="0 0 0.124" euler="0 0 -3.141592653589793">
+                        <site name="left_flange_site" type="sphere" size="0.010" rgba="0.1 0.35 1 1" />
+                        <inertial pos="0 0 -0.0052" mass="0" diaginertia="0 0 0" />
+                        <body name="left_n206_rigid_tool" pos="0 0 0">
+                          <inertial mass="0.20573819049461525" pos="0.0 0.0 0.0099" diaginertia="6.9728787522435e-05 6.9728787522435e-05 0.00012601464167795185" />
+                          <site name="left_postgrasp_tool_interface" pos="1.0611051681579505e-06 5.621035702804646e-05 0.01975681200548367" quat="0.9999999998965291 2.67698280551812e-06 1.4119458035370283e-05 6.453439214944853e-07" type="sphere" size="0.005" rgba="0.8 0.2 0.8 1" />
+                          <geom name="left_gripper_contact_pad" type="cylinder" pos="0.0 0.0 0.0148" size="0.035 0.005" density="0" material="contact_pad_material" contype="2" conaffinity="4" friction="0.8 0.005 0.0001" margin="0" solref="0.05 1" solimp="0.9 0.95 0.001" />
+                          <site name="left_postgrasp_physical_latch_site" pos="0 0 0.019800000000000002" quat="1 0 0 0" type="sphere" size="0.001" rgba="0 0 0 0" />
+                          <geom name="left_n206_spacer" type="cylinder" pos="0 0 0.004900000000000001" size="0.035 0.004900000000000001" density="0" rgba="0.15 0.5 0.7 1" contype="0" conaffinity="0" />
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="right_base_link" pos="0.11 -0.57 0.04" quat="0.7071067811865477 0.7071067811865475 0 0">
+        <inertial pos="0 0 0.09" mass="3.7" diaginertia="0.02 0.02 0.01" />
+        <geom name="right_link0_collision" type="mesh" mesh="mirror_rizon_link0" material="arm_material" />
+        <body name="right_link1" pos="0 0 0.155" quat="6.123031769111886e-17 0 0 1">
+          <joint name="right_joint1" type="hinge" axis="0 0 1" range="-2.7925 2.7925" ref="0" />
+          <inertial pos="0 -0.01 0.15" mass="3.7" diaginertia="0.03 0.03 0.01" />
+          <geom name="right_link1_collision" type="mesh" mesh="mirror_rizon_link1" material="arm_material" />
+          <body name="right_link2" pos="0 -0.03 0.21">
+            <joint name="right_joint2" type="hinge" axis="0 1 0" range="-2.2689 2.2689" ref="0" />
+            <inertial pos="0 -0.04 0.1" mass="2.7" diaginertia="0.02 0.02 0.004" />
+            <geom name="right_link2_collision" type="mesh" mesh="mirror_rizon_link2" material="arm_material" />
+            <body name="right_link3" pos="0 -0.035 0.205">
+              <joint name="right_joint3" type="hinge" axis="0 0 1" range="-2.9671 2.9671" ref="0" />
+              <inertial pos="-0.01 0 0.13" mass="2.4" diaginertia="0.01 0.01 0.004" />
+              <geom name="right_link3_collision" type="mesh" mesh="mirror_rizon_link3" material="arm_material" />
+              <body name="right_link4" pos="-0.02 0.03 0.19" quat="6.123031769111886e-17 0 0 1">
+                <joint name="right_joint4" type="hinge" axis="0 1 0" range="-1.8675 2.6878" ref="0" />
+                <inertial pos="-0.01 -0.03 0.1" mass="2.4" diaginertia="0.02 0.02 0.003" />
+                <geom name="right_link4_collision" type="mesh" mesh="mirror_rizon_link4" material="arm_material" />
+                <body name="right_link5" pos="-0.02 -0.025 0.195" quat="6.123031769111886e-17 0 0 1">
+                  <joint name="right_joint5" type="hinge" axis="0 0 1" range="-2.9671 2.9671" ref="0" />
+                  <inertial pos="0 0 0.13" mass="2.4" diaginertia="0.01 0.01 0.004" />
+                  <geom name="right_link5_collision" type="mesh" mesh="mirror_rizon_link5" material="arm_material" />
+                  <body name="right_link6" pos="0 -0.03 0.19">
+                    <joint name="right_joint6" type="hinge" axis="0 1 0" range="-1.3963 4.5379" ref="0" />
+                    <inertial pos="-0.01 -0.06 0.07000000000000001" mass="2.1" diaginertia="0.01 0.01 0.004" />
+                    <geom name="right_link6_collision" type="mesh" mesh="mirror_rizon_link6" material="arm_material" />
+                    <body name="right_link7" pos="-0.055 -0.07000000000000001 0.11" quat="-0.7071067737359671 0 0.7071067886371279 0">
+                      <joint name="right_joint7" type="hinge" axis="0 0 1" range="-2.9671 2.9671" ref="0" />
+                      <inertial pos="0 0 0.05" mass="1.4" diaginertia="0.001 0.001 0.001" />
+                      <geom name="right_link7_collision" type="mesh" mesh="mirror_rizon_link7" material="arm_material" />
+                      <body name="right_flange" pos="0 0 0.124" quat="6.123031769111886e-17 0 0 1">
+                        <site name="right_flange_site" type="sphere" size="0.010" rgba="0.1 0.35 1 1" />
+                        <inertial pos="0 0 -0.0052" mass="0" diaginertia="0 0 0" />
+                        <body name="right_n206_rigid_tool" pos="0 0 0">
+                          <inertial mass="0.20573819049461525" pos="0 0 0.009900000000000001" diaginertia="6.9728787522435e-05 6.9728787522435e-05 0.00012601464167795185" />
+                          <site name="right_postgrasp_tool_interface" pos="1.06110516815795e-06 -5.621035702804646e-05 0.01975681200548367" quat="0.9999999998965291 -2.67698280551812e-06 1.411945803537028e-05 -6.453439214944853e-07" type="sphere" size="0.005" rgba="0.8 0.2 0.8 1" />
+                          <geom name="right_gripper_contact_pad" type="cylinder" pos="0 0 0.0148" size="0.035 0.005" density="0" material="contact_pad_material" contype="8" conaffinity="16" friction="0.8 0.005 0.0001" margin="0" solref="0.05 1" solimp="0.9 0.95 0.001" />
+                          <site name="right_postgrasp_physical_latch_site" pos="0 0 0.0198" quat="1 0 0 0" type="sphere" size="0.001" rgba="0 0 0 0" />
+                          <geom name="right_n206_spacer" type="cylinder" pos="0 0 0.004900000000000001" size="0.035 0.004900000000000001" density="0" rgba="0.15 0.5 0.7 1" contype="0" conaffinity="0" />
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="base_link_0" body2="left_base_link" />
+    <exclude body1="left_base_link" body2="left_link1" />
+    <exclude body1="left_link1" body2="left_link2" />
+    <exclude body1="left_link2" body2="left_link3" />
+    <exclude body1="left_link3" body2="left_link4" />
+    <exclude body1="left_link4" body2="left_link5" />
+    <exclude body1="left_link5" body2="left_link6" />
+    <exclude body1="left_link6" body2="left_link7" />
+    <exclude body1="base_link_0" body2="right_base_link" />
+    <exclude body1="right_base_link" body2="right_link1" />
+    <exclude body1="right_link1" body2="right_link2" />
+    <exclude body1="right_link2" body2="right_link3" />
+    <exclude body1="right_link3" body2="right_link4" />
+    <exclude body1="right_link4" body2="right_link5" />
+    <exclude body1="right_link5" body2="right_link6" />
+    <exclude body1="right_link6" body2="right_link7" />
+  </contact>
+  <equality>
+    <weld name="left_postgrasp_latch" active="false" solref="0.004 1" solimp="0.9998471115493802 0.9998471115493802 0.001 0.5 2" torquescale="0.15" site1="left_postgrasp_physical_latch_site" site2="left_target_grasp_site" />
+    <weld name="right_postgrasp_latch" active="false" solref="0.004 1" solimp="0.9998471115493802 0.9998471115493802 0.001 0.5 2" torquescale="0.15" site1="right_postgrasp_physical_latch_site" site2="right_target_grasp_site" />
+  </equality>
+  <actuator>
+    <motor name="left_torque_joint1" joint="left_joint1" ctrlrange="-123 123" forcerange="-123 123" />
+    <motor name="left_torque_joint2" joint="left_joint2" ctrlrange="-123 123" forcerange="-123 123" />
+    <motor name="left_torque_joint3" joint="left_joint3" ctrlrange="-64 64" forcerange="-64 64" />
+    <motor name="left_torque_joint4" joint="left_joint4" ctrlrange="-64 64" forcerange="-64 64" />
+    <motor name="left_torque_joint5" joint="left_joint5" ctrlrange="-39 39" forcerange="-39 39" />
+    <motor name="left_torque_joint6" joint="left_joint6" ctrlrange="-39 39" forcerange="-39 39" />
+    <motor name="left_torque_joint7" joint="left_joint7" ctrlrange="-39 39" forcerange="-39 39" />
+    <motor name="right_torque_joint1" joint="right_joint1" ctrlrange="-123 123" forcerange="-123 123" />
+    <motor name="right_torque_joint2" joint="right_joint2" ctrlrange="-123 123" forcerange="-123 123" />
+    <motor name="right_torque_joint3" joint="right_joint3" ctrlrange="-64 64" forcerange="-64 64" />
+    <motor name="right_torque_joint4" joint="right_joint4" ctrlrange="-64 64" forcerange="-64 64" />
+    <motor name="right_torque_joint5" joint="right_joint5" ctrlrange="-39 39" forcerange="-39 39" />
+    <motor name="right_torque_joint6" joint="right_joint6" ctrlrange="-39 39" forcerange="-39 39" />
+    <motor name="right_torque_joint7" joint="right_joint7" ctrlrange="-39 39" forcerange="-39 39" />
+  </actuator>
+  <sensor>
+    <framepos name="left_flange_position" objtype="site" objname="left_flange_site" />
+    <framequat name="left_flange_quaternion" objtype="site" objname="left_flange_site" />
+    <framelinvel name="left_flange_linear_velocity" objtype="site" objname="left_flange_site" />
+    <frameangvel name="left_flange_angular_velocity" objtype="site" objname="left_flange_site" />
+    <framepos name="right_flange_position" objtype="site" objname="right_flange_site" />
+    <framequat name="right_flange_quaternion" objtype="site" objname="right_flange_site" />
+    <framelinvel name="right_flange_linear_velocity" objtype="site" objname="right_flange_site" />
+    <frameangvel name="right_flange_angular_velocity" objtype="site" objname="right_flange_site" />
+  </sensor>
+</mujoco>

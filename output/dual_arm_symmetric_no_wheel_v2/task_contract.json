@@ -1,0 +1,94 @@
+{
+  "frame": {
+    "W": "fixed inertial frame",
+    "B": "+x forward, +y left, +z up",
+    "T": "target COM/body frame"
+  },
+  "target_spin_Body_rad_s": [
+    0.0,
+    0.08,
+    0.0
+  ],
+  "dt_s": 0.002,
+  "capture_limits_si": [
+    0.0001,
+    0.0008726646259971648,
+    0.001,
+    0.003490658503988659
+  ],
+  "capture_confirmation_s": 0.04,
+  "actual_joint_accel_rad_s2": 4.0,
+  "predicted_rho_max": 0.8,
+  "actual_rho_max": 1.0,
+  "closed_port_limits_si": [
+    0.0005,
+    0.0017453292519943296
+  ],
+  "maximum_momentum_drift_si": {
+    "linear": 0.0001,
+    "angular": 1e-05
+  },
+  "absolute_rate_rad_s": 8.726646259971648e-05,
+  "fixed_inertial_pose_evaluation_rad": 0.0008726646259971648,
+  "inertia_pose_gate_scope": "Additional fixed-reference attitude tracking check for the new mode",
+  "absolute_control_transition_s_after_second_latch": 12.0,
+  "fixed_windows_s_after_second_latch": {
+    "nominal20": [
+      18.0,
+      20.0
+    ],
+    "long60": [
+      20.0,
+      80.0
+    ],
+    "relative20": [
+      18.0,
+      20.0
+    ]
+  },
+  "relative_limits": {
+    "relative_linear_m_s": 0.00035,
+    "relative_linear_strict_m_s": 0.0001,
+    "relative_angular_rad_s": 0.00034906585039886593,
+    "joint_speed_rad_s": 0.00035,
+    "position_drift_20_m": 0.0005,
+    "rotation_drift_20_rad": 0.0017453292519943296,
+    "joint_drift_20_rad": 0.0017453292519943296,
+    "position_drift_60_m": 0.001,
+    "rotation_drift_60_rad": 0.003490658503988659,
+    "joint_drift_60_rad": 0.003490658503988659,
+    "load_fraction": 1.0
+  },
+  "public": {
+    "sensors": {
+      "pose_period_s": 0.004,
+      "delay_s": 0.002,
+      "position_sigma_m": 1.5e-07,
+      "rotation_sigma_rad": 4e-07,
+      "position_bias_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_bias_rad": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "force_sigma_n": 3e-06,
+      "moment_sigma_nm": 1e-07,
+      "seed": 61813
+    },
+    "estimator": {
+      "stale_limit_s": 0.022,
+      "process_linear_accel": 0.00035,
+      "process_angular_accel": 0.0012,
+      "contact_process_multiplier": 2.5
+    },
+    "config_sha256": "96633c0238d57d1963474b8343bafa88fc7b0562065bda8a19646524f84ea1aa"
+  },
+  "relative_mode": "Relative pose and speed with locked construct reference and possible co-rotation",
+  "absolute_mode": "Target inertial angular velocity and fixed attitude, internal motion allowed",
+  "convergence_deadline_s_after_second_latch": 20.0,
+  "pure_config_sha256": "86cbc3e7e27bb589eb0fe419c5f799e205fb2f230e60549204d6401efa21668e"
+}
