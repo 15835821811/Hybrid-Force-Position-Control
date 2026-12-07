@@ -209,6 +209,24 @@ def mirror_evidence(plant):
            cartesian_force_path=d.xfrc_applied,only_equalities="two tool-to-target site welds"))
 
 
+def verify_live_mirrored_dynamics(plant):
+    m,d = plant.model,plant.data
+    names = [m.body(i).name for i in range(1,m.nbody) if m.body(i).name.startswith("left_")]
+    for left_name in names:
+        right_name = "right_"+left_name[len("left_"):]
+        l,r = [id_of(m,"BODY",name) for name in (left_name,right_name)]
+        np.testing.assert_equal(m.body_mass[l],m.body_mass[r])
+        np.testing.assert_allclose(d.xipos[r],REFLECTION@d.xipos[l],atol=1e-12)
+        R = d.ximat[[l,r]].reshape(2,3,3)
+        inertia = np.einsum("nij,nj,nkj->nik",R,m.body_inertia[[l,r]],R)
+        np.testing.assert_allclose(inertia[1],REFLECTION@inertia[0]@REFLECTION,atol=1e-12)
+    left,right = plant.joints.reshape(2,7)
+    np.testing.assert_allclose(JOINT_SIGNS[:,None]*d.xaxis[right],-d.xaxis[left]@REFLECTION,atol=1e-12)
+    np.testing.assert_equal(m.dof_armature[plant.vj[:7]],m.dof_armature[plant.vj[7:]])
+    np.testing.assert_equal(m.dof_damping[plant.vj[:7]],m.dof_damping[plant.vj[7:]])
+    np.testing.assert_equal(plant.torque[:7],plant.torque[7:])
+
+
 def screen_rows():
     rows=static_candidates()
     for row in rows:
@@ -239,6 +257,7 @@ def verify():
     assert (installed.nu,installed.neq,installed.nmocap)==(14,2,0)
     frozen=Plant(SCENE.read_bytes().decode("utf-8"),manifest["left_start_joints_rad"])
     assert mirror_evidence(frozen)["maximum_forward_kinematics_mirror_error_m"]<1e-10
+    verify_live_mirrored_dynamics(frozen)
     print("Verified frozen model",manifest["model_id"],flush=True)
 
 
