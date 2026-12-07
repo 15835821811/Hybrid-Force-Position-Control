@@ -38,11 +38,13 @@ def plot_trace(trace, verdict, path):
     axes[1].plot(t,trace["rho_ports"][:,1],label="Right port")
     axes[1].axhline(1.,color="#b72539",linestyle="--",label="Actual load limit")
     axes[1].set_ylabel("Interface load ratio")
+    H0 = trace["H_C_W"][0]
+    initial_axis = H0/np.linalg.norm(H0)
     for i,label in enumerate(GROUPS):
-        axes[2].plot(t,trace["H_group_C_W"][:,i,1],label=label)
+        axes[2].plot(t,trace["H_group_C_W"][:,i]@initial_axis,label=label)
     sum_label = "Total H, about COM"
-    axes[2].plot(t,trace["H_C_W"][:,1],color="#161925",linestyle="--",linewidth=1.2,label=sum_label)
-    axes[2].set_ylabel("$H_{C,y}^{W}$ [kg m²/s]")
+    axes[2].plot(t,trace["H_C_W"]@initial_axis,color="#161925",linestyle="--",linewidth=1.2,label=sum_label)
+    axes[2].set_ylabel("H along initial total H [kg m²/s]")
     axes[3].plot(t,np.max(abs(trace["joint_ddq_rad_s2"]),axis=1),label="Peak joint acceleration")
     axes[3].axhline(4.,color="#b72539",linestyle="--",label="Physical acceleration limit")
     axes[3].set_ylabel("Acceleration [rad/s²]")
@@ -61,6 +63,35 @@ def plot_trace(trace, verdict, path):
             ax.axvspan(*display_window["window_s"],alpha=.12,color="#708da8")
         ax.grid(alpha=.16)
         ax.legend(loc="upper right",fontsize=7,ncols=2)
+    fig.savefig(path,dpi=165)
+    plt.close(fig)
+
+
+def plot_spatial_motion(trace, verdict, path):
+    t = trace["time_s"]
+    T = trace["twist_T_W"]
+    rel = trace["T_BT"][:,:3,3]
+    fig,axes = plt.subplots(3,2,figsize=(11.,7.6),sharex="col",layout="constrained")
+    variables = ((1e3*T[:,:3],"Target world velocity [mm/s]"),(np.rad2deg(T[:,3:]),"Target world spin [deg/s]"),
+                 (1e3*(rel-rel[0]),"Target displacement in B [mm]"))
+    for r,(components,label) in enumerate(variables):
+        for j in range(2):
+            plot = axes[r,j]
+            for k,(axis,color) in enumerate(zip("XYZ",("#bb374c","#289960","#2869bd"))):
+                plot.plot(t,components[:,k],label=axis,color=color)
+            for event in verdict["latches"]:
+                plot.axvline(event["time_s"],color="#8793a6",linewidth=.8,linestyle="--")
+            plot.grid(alpha=.2)
+            if j==0:
+                plot.set_ylabel(label)
+                plot.set_xlim(0.,3.)
+            else:
+                plot.set_xlim(0.,t[-1])
+    axes[0,0].set_title("Approach and two physical captures")
+    axes[0,1].set_title("Full trajectory")
+    axes[0,0].legend(ncols=3,loc="best")
+    for x in axes[-1]:
+        x.set_xlabel("Time from initial state [s]")
     fig.savefig(path,dpi=165)
     plt.close(fig)
 
@@ -142,6 +173,12 @@ def video(trace,cfg,xml,destination):
             rho = trace["rho_ports"][i]
             bottom = f"World rates   target {target:.6f} deg/s   base {base:.6f} deg/s      Interface rho   L {rho[0]:.5f}   R {rho[1]:.5f}"
             draw.text((19,713),bottom,fill=c,font=fonts[17])
+            if cfg.get("motion_case")=="spatial":
+                translation = 1e3*trace["twist_T_W"][i,:3]
+                rotation = np.rad2deg(trace["twist_T_W"][i,3:])
+                components = (f"Target W  v XYZ  {translation[0]:+.3f}, {translation[1]:+.3f}, {translation[2]:+.3f} mm/s"
+                              f"      angular XYZ  {rotation[0]:+.3f}, {rotation[1]:+.3f}, {rotation[2]:+.3f} deg/s")
+                draw.text((19,737),components,fill=c,font=fonts[14])
             out.stdin.write(canvas.tobytes())
             if frame%(FPS*20)==0:
                 print(destination.stem,f"rendered through {time[i]:.3f} s",flush=True)
@@ -176,8 +213,13 @@ def media(trial):
     trace = read(folder/"raw")
     plot = folder/"physical_curves.png"
     plot_trace(trace,qualification,plot)
+    spatial = {}
+    if cfg.get("motion_case")=="spatial":
+        motion_plot = folder/"spatial_kinematics.png"
+        plot_spatial_motion(trace,qualification,motion_plot)
+        spatial["spatial_kinematics_sha256"] = sha(motion_plot)
     result = video(trace,cfg,scene.read_bytes().decode("utf-8"),folder/"full_fixed_world.mp4")
-    write(folder/"media.json",dict(**result,raw_index_sha256=sha(index),curve_sha256=sha(plot)))
+    write(folder/"media.json",dict(**result,**spatial,raw_index_sha256=sha(index),curve_sha256=sha(plot)))
 
 
 if __name__=="__main__":

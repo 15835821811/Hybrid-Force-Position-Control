@@ -39,7 +39,7 @@ def configuration(job, seed=None, overrides=None, motion=None):
             raise ValueError("Carry the frozen successful control tuning into each qualification run")
         cfg.update(overrides)
     assert cfg["capture_deadline_s"] > cfg["approach_s"]+cfg["stagger_s"]+.04
-    motion = "axial" if motion is None else motion
+    motion = "spatial" if motion is None else motion
     spin,linear = TARGET_SPIN_BODY,np.zeros(3)
     spatial_sha = None
     if motion=="spatial":
@@ -65,7 +65,7 @@ def smoke():
     xml,manifest = load_frozen_scene()
     home = manifest["left_start_joints_rad"]
     cfg = configuration("nominal20")
-    p = Plant(xml,home)
+    p = Plant(xml,home,cfg["target_omega_body_rad_s"],linear_velocity_W=cfg["target_linear_velocity_W_m_s"])
     q0,v0 = p.data.qpos.copy(),p.data.qvel.copy()
     for public in (False,True):
         cfg.update(sensing="public" if public else "ideal")
