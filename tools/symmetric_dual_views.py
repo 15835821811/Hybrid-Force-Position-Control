@@ -6,7 +6,7 @@ import mujoco
 from PIL import Image, ImageDraw, ImageFont
 
 from tools.symmetric_dual_layout import mirror_evidence
-from v6_mujoco.symmetric_dual.book import OUT, ROOT, load, sha
+from v6_mujoco.symmetric_dual.book import CUBE_OUT, ROOT, load, sha
 from v6_mujoco.symmetric_dual.model import Plant, SCENE
 
 
@@ -25,7 +25,7 @@ AXIS_COLORS = {"+X": "#fa787d", "+Y": "#68d292", "+Z": "#77aafd"}
 
 
 def reference_plant():
-    manifest = load(OUT / "model_manifest.json")
+    manifest = load(CUBE_OUT / "model_manifest.json")
     assert sha(SCENE) == manifest["model_id"]
     for name, expected in manifest["mirrored_mesh_sha256"].items():
         assert sha(ROOT / "assets/meshes" / name) == expected
@@ -94,7 +94,7 @@ def render():
     plant.model.vis.global_.offwidth = 900
     plant.model.vis.global_.offheight = 560
     color_physical_geometry(plant.model)
-    folder = OUT / "figures"
+    folder = CUBE_OUT / "figures"
     folder.mkdir(exist_ok=True)
     renderer = mujoco.Renderer(plant.model, 560, 900)
     try:

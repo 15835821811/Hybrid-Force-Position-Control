@@ -36,7 +36,7 @@ class Truth:
         self.pad_pairs = [CollisionPair(f"pad_shell_{i}",k,shell,"pad_shell") for i,k in enumerate(plant.pads)]
         self.minimum_clearance = np.array([.001 if p.category=="target" else .04 for p in plant.collision_pairs])
 
-    def observe(self, d):
+    def observe(self, d, *, split_momentum=False):
         plant,m = self.plant,self.plant.model
         ids = self.bodies
         masses = m.body_mass[ids]
@@ -45,8 +45,19 @@ class Truth:
         I = np.einsum("nij,nj,nkj->nik",R,m.body_inertia[ids],R)
         armature = float(.5*np.sum(m.dof_armature*d.qvel**2))
         energy = body_decomposition(masses,d.xipos[ids],V[:,:3],V[:,3:],I,armature)
-        H = np.einsum("nij,nj->ni",I,V[:,3:])+np.cross(d.xipos[ids]-energy["center_W"],masses[:,None]*V[:,:3])
-        grouped = np.array([H[self.groups==i].sum(axis=0) for i in range(5)])
+        spin = np.einsum("nij,nj->ni",I,V[:,3:])
+        orbital_velocity = V[:,:3]
+        groups = 5
+        components = {}
+        if split_momentum:
+            assert np.all(self.groups<4)
+            groups = 4
+            orbital_velocity = orbital_velocity-energy["P_W"]/energy["mass_kg"]
+        orbital = np.cross(d.xipos[ids]-energy["center_W"],masses[:,None]*orbital_velocity)
+        grouped = np.array([(spin+orbital)[self.groups==i].sum(axis=0) for i in range(groups)])
+        if split_momentum:
+            components = dict(H_group_spin_W=np.array([spin[self.groups==i].sum(axis=0) for i in range(groups)]),
+                              H_group_orbital_C_W=np.array([orbital[self.groups==i].sum(axis=0) for i in range(groups)]))
         assert np.max(abs(grouped.sum(axis=0)-energy["H_C_W"]))<1e-10
         base,target = plant.base,plant.target
         pB, pT = d.xpos[base],d.xipos[target]
@@ -55,7 +66,7 @@ class Truth:
         rel = relative_motion(pB,d.xmat[base].reshape(3,3),vB[:3],vB[3:],
                               pT,d.xmat[target].reshape(3,3),vT[:3],vT[3:])
         omega = energy["omega_locked_W"]
-        return dict(**energy,**rel,H_group_C_W=grouped,twist_B_W=vB,twist_T_W=vT,
+        return dict(**energy,**rel,**components,H_group_C_W=grouped,twist_B_W=vB,twist_T_W=vT,
                     corotation_B_residual_W=vB[3:]-omega,corotation_T_residual_W=vT[3:]-omega)
 
     def gaps(self, d, observations):
@@ -94,7 +105,7 @@ class Truth:
         return None
 
 
-def preview_latch(plant, data, port, nominal, *, project=True):
+def preview_latch(plant, data, port, nominal, *, project=True, rho_limit=.8):
     """One-state wrench and acceleration prediction before activating the port."""
     d,m = copy(data),plant.model
     pad = plant.pads[port]
@@ -114,7 +125,7 @@ def preview_latch(plant, data, port, nominal, *, project=True):
         mujoco.mj_forward(m,d)
         load = port_loads(plant,d,interfaces(plant,d))
         peak = float(np.max(abs(d.qacc[plant.vj])))
-        safe = np.max(load["rho"])<=.8 and peak<=4.
+        safe = np.max(load["rho"])<=rho_limit and peak<=4.
         report = dict(reason=None if safe else "PREDICTED_ACTIVATION_LOAD_OR_ACCELERATION", rho=load["rho"],
                       maximum_acceleration_rad_s2=peak)
         return (command if safe else None),report

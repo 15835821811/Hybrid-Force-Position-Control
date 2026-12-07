@@ -12,19 +12,20 @@ from scipy.spatial.transform import Rotation
 from v6_mujoco.dual_chain.dynamics import closed_response, generalized_velocity, interfaces, mass_matrix, port_loads
 from v6_mujoco.dual_chain.engine import Truth as ClearanceCheck
 from v6_mujoco.dual_chain.model import id_of
-from v6_mujoco.symmetric_dual.book import OUT, ROOT, load, operation, sha, write
+from v6_mujoco.symmetric_dual.book import CUBE_OUT, ROOT, load, operation, sha, write
 from v6_mujoco.symmetric_dual.contract import description
-from v6_mujoco.symmetric_dual.model import (JOINT_SIGNS, MIRROR_FOLDER, PORT_SPAN, REAR_FACE, REFLECTION,
-    REFERENCE, SCENE, TARGET_ROTATION, TARGET_SPIN_BODY, Plant, mesh_data, mirrored_description)
+from v6_mujoco.symmetric_dual.model import (CUBE_REFERENCE, JOINT_SIGNS, MIRROR_FOLDER, REFLECTION,
+    REFERENCE, REFERENCE_SLX_SHA256, SCENE, SIDE_NORMAL, TARGET_ROTATION, TARGET_SPIN_BODY,
+    Plant, mesh_data, mirrored_description)
 
 
 INITIAL_GAP = .035
-FORWARD_CANDIDATES = (.93,1.08,1.23,1.38)
-HEIGHT_CANDIDATES = (.04,.19,.34)
+FORWARD_CANDIDATES = (.44,.54,.64,.74,.84,.94)
+HEIGHT_CANDIDATES = (0.,.11,.22)
 
 
 def static_candidates():
-    plant = Plant(mirrored_description([1.08,0.,.19]),np.zeros(7))
+    plant = Plant(mirrored_description([.64,0.,.11]),np.zeros(7))
     m,d = plant.model,plant.data
     clear = ClearanceCheck(plant)
     lo,hi = plant.range[:7].T
@@ -35,14 +36,14 @@ def static_candidates():
     results=[]
     for forward,height in itertools.product(FORWARD_CANDIDATES,HEIGHT_CANDIDATES):
         center=np.array([forward,0.,height])
-        approach=np.array([forward-REAR_FACE-INITIAL_GAP,PORT_SPAN,height])
+        approach=center+np.array([0.,m.site_pos[plant.goal[0],1]+INITIAL_GAP,0.])
         stable = []
 
         def residual(q, start):
             d.qpos[plant.qj[:7]]=q
             mujoco.mj_kinematics(m,d)
             p,R,_=plant.site(d,plant.tool[0])
-            return np.r_[4.*(p-approach),R[:,2]-[1.,0.,0.],.0003*(q-start)]
+            return np.r_[4.*(p-approach),R[:,2]-SIDE_NORMAL,.0003*(q-start)]
 
         for start in starts:
             fitted=least_squares(residual,np.clip(start,lo+reserve+1e-8,hi-reserve-1e-8),args=(start,),
@@ -59,9 +60,9 @@ def static_candidates():
             q_margin=float(min(np.min(q-lo),np.min(hi-q)))
             safe=float(min(margins))
             tangent=d.site_xmat[plant.tool[0]].reshape(3,3)[:,0].copy()
-            tangent[0]=0.
+            tangent-=SIDE_NORMAL*(tangent@SIDE_NORMAL)
             tangent/=np.linalg.norm(tangent)
-            tool_R=np.column_stack((tangent,np.cross([1.,0.,0.],tangent),[1.,0.,0.]))
+            tool_R=np.column_stack((tangent,np.cross(SIDE_NORMAL,tangent),SIDE_NORMAL))
             stable.append(dict(center_B_m=center,left_joints_rad=q,tool_rotation_B=tool_R,
                                initial_minimum_clearance_margin_m=safe,initial_sigma_min=sigma,
                                joint_range_margin_rad=q_margin,
@@ -180,6 +181,16 @@ def mirror_evidence(plant):
     bus=plant.base
     names=[m.body(i).name for i in range(m.nbody)]
     total_H_spin=float(m.body_inertia[plant.target,1]*TARGET_SPIN_BODY[1])
+    bus_geom=id_of(m,"GEOM","satellite_base_collision")
+    target_geom=id_of(m,"GEOM","tumbling_target_geom")
+    target_half_size=m.geom_size[target_geom].copy()
+    midpoints=np.array([[0.,target_half_size[1],0.],[0.,-target_half_size[1],0.]])
+    np.testing.assert_allclose(m.site_pos[plant.goal],midpoints,atol=1e-14)
+    np.testing.assert_allclose(m.geom_pos[plant.plates][:,[0,2]],0.,atol=1e-14)
+    np.testing.assert_allclose(abs(m.geom_pos[plant.plates,1])+m.geom_size[plant.plates,2],target_half_size[1],atol=1e-14)
+    bus_half_size=m.geom_size[bus_geom].copy()
+    np.testing.assert_allclose(bus_half_size,bus_half_size[0])
+    np.testing.assert_allclose(target_half_size,target_half_size[0])
     return dict(key_points=initial,maximum_forward_kinematics_mirror_error_m=largest,
         minimum_body_rotation_determinant=float(min(determinants)),mirror_B=REFLECTION,
         left_to_right_joint_signs=JOINT_SIGNS,joint_zero_offsets_rad=np.zeros(7),
@@ -187,6 +198,8 @@ def mirror_evidence(plant):
                                   for side in ("left","right")]),
         mass_by_body_kg=dict(zip(names,m.body_mass)),bus_principal_inertia_kg_m2=m.body_inertia[bus],
         target_principal_inertia_kg_m2=m.body_inertia[plant.target],
+        cube_sizes_m=dict(bus=2*bus_half_size,target=2*target_half_size),
+        target_side_midpoints_T_m=midpoints,target_plate_center_T_m=m.geom_pos[plant.plates],
         home_target_com_B_m=d.xipos[plant.target],target_spin_body_rad_s=TARGET_SPIN_BODY,
         target_initial_spin_momentum_norm_kg_m2_s=total_H_spin,
         armature=m.dof_armature[plant.vj],internal_dof_damping=m.dof_damping[plant.vj],
@@ -209,7 +222,7 @@ def screen_rows():
 
 def verify():
     rows,selected=screen_rows()
-    archived=load(OUT/"layout_screening.json")
+    archived=load(CUBE_OUT/"layout_screening.json")
     assert len(rows)==len(archived["candidates"]) and selected is not None
     for current,expected in zip(rows,archived["candidates"]):
         np.testing.assert_array_equal(current["center_B_m"],expected["center_B_m"])
@@ -217,8 +230,9 @@ def verify():
         assert current.get("dynamic",{}).get("gates")==expected.get("dynamic",{}).get("gates")
     for field in ("center_B_m","left_joints_rad","tool_rotation_B"):
         np.testing.assert_allclose(selected[field],archived["selected"][field],rtol=1e-6,atol=1e-8)
-    manifest=load(OUT/"model_manifest.json")
+    manifest=load(CUBE_OUT/"model_manifest.json")
     assert sha(SCENE)==manifest["model_id"] and sha(REFERENCE)==manifest["input_pure_sha256"]
+    assert sha(CUBE_REFERENCE)==manifest["cube_source_sha256"]
     for name,expected in manifest["mirrored_mesh_sha256"].items():
         assert sha(ROOT/"assets/meshes"/name)==expected
     installed=mujoco.MjModel.from_xml_path(SCENE.relative_to(ROOT).as_posix())
@@ -231,7 +245,8 @@ def verify():
 def screen(operation_name):
     with operation(operation_name,"diagnostic"):
         rows,selected=screen_rows()
-        write(OUT/"layout_screening.json",dict(candidates=rows,selected=selected,
+        CUBE_OUT.mkdir(exist_ok=True)
+        write(CUBE_OUT/"layout_screening.json",dict(candidates=rows,selected=selected,
               selection="Highest minimum dynamic singular value plus 0.3 times capped joint margin",
               initial_pad_gap_m=INITIAL_GAP,scope="Kinematic snapshots and instantaneous joint dynamics, no integration"))
         if selected is None:
@@ -247,15 +262,21 @@ def screen(operation_name):
             if name.startswith(MIRROR_FOLDER):
                 path=ROOT/"assets/meshes"/name
                 path.parent.mkdir(parents=True,exist_ok=True)
-                with path.open("xb") as out:
-                    out.write(binary)
+                if path.exists():
+                    assert path.read_bytes()==binary
+                else:
+                    with path.open("xb") as out:
+                        out.write(binary)
         with SCENE.open("xb") as opened:
             opened.write(xml.encode("utf-8"))
-        write(OUT/"model_manifest.json",dict(**evidence,model_id=real.model_id,input_pure_sha256=sha(REFERENCE),
+        write(CUBE_OUT/"model_manifest.json",dict(**evidence,model_id=real.model_id,input_pure_sha256=sha(REFERENCE),
+             cube_source=str(CUBE_REFERENCE.relative_to(ROOT).as_posix()),cube_source_sha256=sha(CUBE_REFERENCE),
+             reference_slx_sha256=REFERENCE_SLX_SHA256,simulink_side_midpoint_source="system_875.xml blocks 1790, 1866, 1865",
+             simulink_mount_source="system_885.xml blocks 892, 893",simulink_capture_midpoints_T_m=[[0,.2,0],[0,-.2,0]],
              frozen_scene=SCENE.relative_to(ROOT).as_posix(),left_start_joints_rad=selected["left_joints_rad"],
              mirrored_hardware="Right-hand simulated asset with reflected STL winding, local centers and physical axes",
              mirrored_mesh_sha256={name:sha(ROOT/"assets/meshes"/name) for name in mesh_data() if name.startswith(MIRROR_FOLDER)}))
-        write(OUT/"task_contract.json",description())
+        write(CUBE_OUT/"task_contract.json",description())
         print("Frozen",selected["center_B_m"],real.model_id,flush=True)
 
 

@@ -3,6 +3,7 @@
 import mujoco
 import numpy as np
 from scipy.optimize import LinearConstraint, minimize
+from scipy.spatial.transform import Rotation
 
 from v6_mujoco.adaptive_capture.contracts import skew
 from v6_mujoco.mission_audit.physics import point_jacobian
@@ -41,7 +42,8 @@ def translation_hold(plant, data, fixed_position_B):
     return J,desired-bias
 
 
-def allocate(plant, data, ports, load, response, q_hold, wheel_limit=None, translation_reference=None):
+def allocate(plant, data, ports, load, response, q_hold, wheel_limit=None, translation_reference=None,
+             *, target_attitude_W=None, attitude_gain=.8):
     A,D,J,ids = response
     vj,tv,bv = plant.vj,plant.tv,plant.bv
     m = plant.model
@@ -56,14 +58,16 @@ def allocate(plant, data, ports, load, response, q_hold, wheel_limit=None, trans
 
     matrices,targets = [],[]
 
-    def angular(body, dofs, weight):
+    def angular(body, dofs, weight, attitude=None):
         R = data.xmat[body].reshape(3,3)
         dofs = dofs[3:]
         target = -3.5*data.qvel[dofs]
+        if attitude is not None:
+            target += attitude_gain*Rotation.from_matrix(R.T@attitude).as_rotvec()
         matrices.append(weight*(R@A[dofs]))
         targets.append(weight*(R@(target-accel_bias[dofs])))
 
-    angular(plant.target,tv,45.)
+    angular(plant.target,tv,45.,target_attitude_W)
     target_joint_accel = -2.*data.qvel[vj]
     joint_weight = .14
     if wheel_limit is not None:

@@ -38,11 +38,16 @@ def damped_inverse(matrix, damping):
 class DualController:
     """Ideal public rigid-body measurements for the first development scenario."""
 
-    def __init__(self, plant, gap, *, shape_enabled=True, force_enabled=True, shape_coordinate="posture"):
+    def __init__(self, plant, gap, *, shape_enabled=True, force_enabled=True, shape_coordinate="posture",
+                 first_port=0, approach_seconds=1.7, port_stagger_s=.16, initial_joints=None):
         self.plant = plant
         self.gap = gap
         self.shape_enabled = shape_enabled
         self.force_enabled = force_enabled
+        self.first_port = first_port
+        self.approach_seconds = approach_seconds
+        self.port_stagger_s = port_stagger_s
+        self.initial_joints = np.tile(SEED_JOINTS, 2) if initial_joints is None else initial_joints.copy()
         self.arm_angles=DualArmShape(plant) if shape_enabled and shape_coordinate=="geometric" else None
         self.confirmation = [ConfirmationWindow(plant.model.opt.timestep, .04) for _ in range(2)]
         self.q_hold = None
@@ -58,10 +63,11 @@ class DualController:
             eligible = (not active[i] and loads["contacts"][i] and loads["normal_N"][i]<=2.
                         and loads["rho"][i]<.8 and np.all(values<=CAPTURE_LIMITS))
             ready.append(self.confirmation[i].update(data.time, eligible))
-        if ready[0]:
-            return 0
-        if active[0] and ready[1]:
-            return 1
+        first, second = self.first_port, 1 - self.first_port
+        if ready[first]:
+            return first
+        if active[first] and ready[second]:
+            return second
         return None
 
     def desired_velocity(self,data,ports,loads,M):
@@ -71,9 +77,9 @@ class DualController:
         desired = []
         for i, port in enumerate(ports):
             n = port.target_R[:,2]
-            t = float(np.clip((data.time-.16*i)/1.7,0.,1.))
+            t = float(np.clip((data.time - self.port_stagger_s*(i != self.first_port)) / self.approach_seconds, 0., 1.))
             gap = self.gap-(self.gap+.000055)*t*t*(3-2*t)
-            rate = -(self.gap+.000055)*6*t*(1-t)/1.7
+            rate = -(self.gap+.000055)*6*t*(1-t)/self.approach_seconds
             if data.eq_active[plant.welds[i]]:
                 gap, rate = 0.,0.
             if self.force_enabled and loads["contacts"][i]:
@@ -88,7 +94,7 @@ class DualController:
             v+=correction
         elif self.shape_enabled:
             q = data.qpos[plant.qj]
-            posture = 1.2*(np.tile(SEED_JOINTS,2)-q)
+            posture = 1.2*(self.initial_joints-q)
             v += (np.eye(14)-inverse@G)@posture
         return np.clip(v,-plant.speed,plant.speed)
 
@@ -100,7 +106,7 @@ class DualController:
             A = response[plant.vj,:14]
             correction = damped_inverse(A,.008)@(requested-data.qacc[plant.vj])
             arm = np.clip(data.ctrl[:14]+correction,-plant.torque[:14],plant.torque[:14])
-            nominal = np.r_[arm,np.zeros(len(plant.wj))]
+            nominal = np.r_[arm,np.zeros(plant.model.nu - len(arm))]
         else:
             dq = data.qvel[plant.vj]
             settled = (np.linalg.norm(relative["v_rel_B"])<=G5["relative_linear_m_s"] and
@@ -114,5 +120,5 @@ class DualController:
                 self.q_hold = data.qpos[plant.qj].copy()
             error = 0. if self.q_hold is None else self.q_hold-data.qpos[plant.qj]
             arm = np.clip(-np.tile(DAMPING,2)*dq+2.*error,-plant.torque[:14],plant.torque[:14])
-            nominal = np.r_[arm, np.zeros(len(plant.wj))]
+            nominal = np.r_[arm, np.zeros(plant.model.nu - len(arm))]
         return bounded_acceleration(plant,data,response,nominal)

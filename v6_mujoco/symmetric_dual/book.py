@@ -16,6 +16,7 @@ from v6_mujoco.model import PROJECT_ROOT
 
 ROOT = PROJECT_ROOT
 OUT = ROOT / "output/dual_arm_symmetric_no_wheel_v2"
+CUBE_OUT = OUT / "cube_side_midpoints"
 DUAL_BASE = "f5a76781600c5ae2ab339b4bbc79786bd7bac302"
 SINGLE_BASE = "718d55128a6b10447105179d6efb7a405061269b"
 HISTORICAL_MATRIX = ROOT / "output/g1_r2_engineering_closure/acceptance/after/master_acceptance_matrix.json"

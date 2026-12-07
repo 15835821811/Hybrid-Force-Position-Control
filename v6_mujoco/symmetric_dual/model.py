@@ -15,15 +15,17 @@ from v6_mujoco.model import PROJECT_ROOT, default_model_spec
 
 
 REFERENCE = PROJECT_ROOT / "output/dual_arm_v1/runs/DUAL_V1_12_geometric_pure_60s/model.xml"
-SCENE = PROJECT_ROOT / "models/flexiv_rizon4s_symmetric_no_wheel_v2.xml"
+CUBE_REFERENCE = PROJECT_ROOT / "models/flexiv_rizon4s_n206_g1_physical_latch_scene.xml"
+SCENE = PROJECT_ROOT / "models/flexiv_rizon4s_symmetric_cubes_v2.xml"
+REFERENCE_SLX_SHA256 = "9c1755c8d4452746b76d30cd828439faae72f1e2da4106e79518564af67567a5"
 REFLECTION = np.diag([1., -1., 1.])
 JOINT_SIGNS = np.array([-1., 1., -1., 1., -1., 1., -1.])
-MOUNT = np.array([.11, .57, .04])
+# Follow the reference shoulders' x/y ratio on the original cube.
+MOUNT = np.array([.25 * .265 / .43, .25, 0.])
 MOUNT_ROTATION = Rotation.from_euler("x", -90., degrees=True).as_matrix()
-TARGET_ROTATION = np.array([[0., 1., 0.], [1., 0., 0.], [0., 0., -1.]])
+TARGET_ROTATION = np.eye(3)
 TARGET_SPIN_BODY = np.array([0., .08, 0.])
-PORT_SPAN = .42
-REAR_FACE = .15
+SIDE_NORMAL = np.array([0., -1., 0.])
 MIRROR_FOLDER = "rizon4s_symmetric_v2/collision"
 STL_FACET = np.dtype([("normal", "<f4", 3), ("vertices", "<f4", (3, 3)), ("attribute", "<u2")])
 
@@ -64,17 +66,21 @@ def set_rotation(element, matrix):
 
 def mirrored_description(initial_center, tool_rotation=None):
     root = ET.fromstring(REFERENCE.read_bytes())
-    root.set("model", "flexiv_two_side_mirror_joint_only_v2")
+    cubes = ET.fromstring(CUBE_REFERENCE.read_bytes()).find("worldbody")
+    root.set("model", "flexiv_two_side_mirror_cube_midpoints_v2")
     world = root.find("worldbody")
     for node in list(world):
         if node.tag == "geom" or node.get("mocap") == "true":
             world.remove(node)
     bus = world.find('body[@name="base_link_0"]')
     bus_geom = bus.find('geom[@name="satellite_base_collision"]')
-    bus_geom.set("size", ".25 .57 .25")
+    original_bus = cubes.find('body[@name="base_link_0"]')
+    bus_geom.set("size", original_bus.find('geom[@name="satellite_base_collision"]').get("size"))
     set_rotation(bus_geom, np.eye(3))
     inertia = bus.find("inertial")
-    set_rotation(inertia, Rotation.from_euler("z", 90., degrees=True).as_matrix())
+    inertia.attrib.clear()
+    inertia.attrib.update(original_bus.find("inertial").attrib)
+    assert float(bus_geom.get("size").split()[1]) == MOUNT[1]
     left = bus.find('body[@name="left_base_link"]')
     right = bus.find('body[@name="right_base_link"]')
     left.set("pos", values(MOUNT))
@@ -102,16 +108,24 @@ def mirrored_description(initial_center, tool_rotation=None):
     target = world.find('body[@name="tumbling_target"]')
     target.set("pos", values(initial_center))
     set_rotation(target, TARGET_ROTATION)
+    original_target = cubes.find('body[@name="tumbling_target"]')
+    shell = target.find('geom[@name="tumbling_target_geom"]')
+    shell.set("size", original_target.find('geom[@name="tumbling_target_geom"]').get("size"))
+    target.find("inertial").attrib.update(original_target.find("inertial").attrib)
+    side = float(shell.get("size").split()[1])
     if tool_rotation is None:
-        tool_rotation = np.roll(np.eye(3), 1, axis=0)
+        tool_rotation = np.column_stack((np.eye(3)[0], np.eye(3)[2], SIDE_NORMAL))
     right_tool = REFLECTION@tool_rotation@REFLECTION
     for prefix, sign, tool in zip(PREFIXES, (1., -1.), (tool_rotation, right_tool)):
         plate = target.find(f'geom[@name="{prefix}target_contact_plate"]')
-        old_position = np.fromstring(plate.get("pos"), sep=" ")
-        plate.set("pos", values([sign*PORT_SPAN, old_position[1], 0.]))
+        midpoint = np.array([0., sign*side, 0.])
+        local_frame = TARGET_ROTATION.T @ tool
+        depth = float(plate.get("size").split()[2])
+        plate.set("pos", values(midpoint + depth * local_frame[:, 2]))
+        set_rotation(plate, local_frame)
         site = target.find(f'site[@name="{prefix}target_grasp_site"]')
-        site.set("pos", values([sign*PORT_SPAN, -REAR_FACE, 0.]))
-        set_rotation(site, TARGET_ROTATION.T@tool)
+        site.set("pos", values(midpoint))
+        set_rotation(site, local_frame)
     ET.indent(root, space="  ")
     return ET.tostring(root, encoding="unicode")+"\n"
 
