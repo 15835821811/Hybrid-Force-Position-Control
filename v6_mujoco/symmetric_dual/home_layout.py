@@ -21,8 +21,8 @@ from .model import JOINT_SIGNS, Plant
 HOME_OUT = OUT / "single_arm_home"
 HOME_SCENE = ROOT / "models/flexiv_rizon4s_symmetric_cubes_single_arm_home.xml"
 HOME_KEYFRAME = "single_arm_home"
-FORWARD_CASES_M = (.58, .60, .62, .64, .66, .68, .70)
-HOME_CENTER_B_M = np.array([.64, 0., 0.])
+FORWARD_CASES_M = (.83, .85, .87, .89, .91, .93, .95)
+HOME_CENTER_B_M = np.array([.89, 0., 0.])
 ALIGNMENT_S = 2.
 APPROACH_S = 1.7
 STAGGER_S = .16
