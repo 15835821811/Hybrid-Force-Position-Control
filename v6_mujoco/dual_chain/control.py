@@ -39,13 +39,15 @@ class DualController:
     """Ideal public rigid-body measurements for the first development scenario."""
 
     def __init__(self, plant, gap, *, shape_enabled=True, force_enabled=True, shape_coordinate="posture",
-                 first_port=0, approach_seconds=1.7, port_stagger_s=.16, initial_joints=None):
+                 first_port=0, approach_seconds=1.7, port_stagger_s=.16, initial_joints=None,
+                 approach_start_s=0.):
         self.plant = plant
         self.gap = gap
         self.shape_enabled = shape_enabled
         self.force_enabled = force_enabled
         self.first_port = first_port
         self.approach_seconds = approach_seconds
+        self.approach_start_s = approach_start_s
         self.port_stagger_s = port_stagger_s
         self.initial_joints = np.tile(SEED_JOINTS, 2) if initial_joints is None else initial_joints.copy()
         self.arm_angles=DualArmShape(plant) if shape_enabled and shape_coordinate=="geometric" else None
@@ -73,11 +75,11 @@ class DualController:
     def desired_velocity(self,data,ports,loads,M):
         plant = self.plant
         G, drift = generalized_velocity(plant,M,ports,data)
-        self.last_rank = int(np.linalg.matrix_rank(G))
         desired = []
         for i, port in enumerate(ports):
             n = port.target_R[:,2]
-            t = float(np.clip((data.time - self.port_stagger_s*(i != self.first_port)) / self.approach_seconds, 0., 1.))
+            start = self.approach_start_s + self.port_stagger_s*(i != self.first_port)
+            t = float(np.clip((data.time - start) / self.approach_seconds, 0., 1.))
             gap = self.gap-(self.gap+.000055)*t*t*(3-2*t)
             rate = -(self.gap+.000055)*6*t*(1-t)/self.approach_seconds
             if data.eq_active[plant.welds[i]]:
@@ -87,16 +89,20 @@ class DualController:
                 rate = np.clip(.001*(loads["normal_N"][i]-.045),-.00025,.00025)
             linear = 22.*(port.p_error-n*gap)-rate*n-gap*np.cross(port.target_J[3:]@data.qvel,n)
             desired.extend(np.r_[linear, 18.*port.r_error])
+        return self.joint_velocity(data, G, drift, np.asarray(desired))
+
+    def joint_velocity(self, data, G, drift, desired):
+        self.last_rank = int(np.linalg.matrix_rank(G))
         inverse = damped_inverse(G, .001)
-        v = inverse@(np.asarray(desired)-drift)
+        v = inverse@(desired-drift)
         if self.arm_angles is not None:
             correction,_,_=self.arm_angles.correction(data,G,v)
             v+=correction
         elif self.shape_enabled:
-            q = data.qpos[plant.qj]
+            q = data.qpos[self.plant.qj]
             posture = 1.2*(self.initial_joints-q)
             v += (np.eye(14)-inverse@G)@posture
-        return np.clip(v,-plant.speed,plant.speed)
+        return np.clip(v, -self.plant.speed, self.plant.speed)
 
     def command(self, data, ports, loads, M, response, relative, both_since):
         plant = self.plant

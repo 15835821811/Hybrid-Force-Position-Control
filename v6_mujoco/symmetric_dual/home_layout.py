@@ -88,14 +88,18 @@ def fit_ports(plant, guess, positions, rotations):
     return result.x, metrics
 
 
+def alignment_reference(time, duration, home_p, home_R, goals, goal_R, standoff=STANDOFF_M):
+    u = np.clip(time / duration, 0., 1.)
+    weight = u**3*(10.-15.*u+6.*u*u)
+    turn = Rotation.from_matrix(goal_R @ home_R.transpose(0, 2, 1)).as_rotvec()
+    positions = (1.-weight)*home_p + weight*(goals-standoff*goal_R[:, :, 2])
+    return positions, Rotation.from_rotvec(weight*turn).as_matrix() @ home_R
+
+
 def approach_reference(time, home_p, home_R, goals, goal_R):
     normal = goal_R[:, :, 2]
     if time < ALIGNMENT_S:
-        u = time / ALIGNMENT_S
-        weight = u**3*(10.-15.*u+6.*u*u)
-        turn = Rotation.from_matrix(goal_R @ home_R.transpose(0, 2, 1)).as_rotvec()
-        positions = (1.-weight)*home_p + weight*(goals-STANDOFF_M*normal)
-        return positions, Rotation.from_rotvec(weight*turn).as_matrix() @ home_R
+        return alignment_reference(time, ALIGNMENT_S, home_p, home_R, goals, goal_R)
     u = np.clip((time-ALIGNMENT_S-STAGGER_S*np.arange(2))/APPROACH_S, 0., 1.)
     gap = STANDOFF_M-(STANDOFF_M-END_GAP_M)*u*u*(3.-2.*u)
     return goals-gap[:, None]*normal, goal_R

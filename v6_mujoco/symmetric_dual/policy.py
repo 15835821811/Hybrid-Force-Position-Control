@@ -4,14 +4,16 @@ from dataclasses import dataclass, field
 from enum import IntEnum
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 from v6_mujoco.dual_chain.allocation import allocate
 from v6_mujoco.dual_chain.control import DualController
-from v6_mujoco.dual_chain.dynamics import closed_response
+from v6_mujoco.dual_chain.dynamics import closed_response, generalized_velocity
 from v6_mujoco.dual_chain.engine import preview_latch
 from v6_mujoco.mission_audit.physics import point_jacobian, relative_motion
 
 from .contract import ABSOLUTE_RATE, PREDICTED_LOAD, SETTLE_SECONDS
+from .home_layout import alignment_reference
 from .model import Plant
 from .sensing import Prediction
 
@@ -46,12 +48,50 @@ def relative_observation(plant, d):
     return relative_motion(pB,d.xmat[b].reshape(3,3),vB[:3],vB[3:],pT,d.xmat[t].reshape(3,3),vT[:3],vT[3:])
 
 
+class HomeApproachController(DualController):
+    """Track the certified home alignment with the same free-base joint map."""
+
+    def __init__(self, plant, gap, **settings):
+        super().__init__(plant, gap, **settings)
+        self.home_position = plant.data.site_xpos[plant.tool].copy()
+        self.home_rotation = plant.data.site_xmat[plant.tool].reshape(2, 3, 3).copy()
+
+    def desired_velocity(self, data, ports, loads, M):
+        if data.time >= self.approach_start_s:
+            return super().desired_velocity(data, ports, loads, M)
+
+        goals = np.array([port.target_p for port in ports])
+        rotations = np.array([port.target_R for port in ports])
+        twist = np.array([port.target_J @ data.qvel for port in ports])
+
+        def reference(offset):
+            shifted = Rotation.from_rotvec(offset*twist[:, 3:]).as_matrix() @ rotations
+            return alignment_reference(data.time+offset, self.approach_start_s,
+                                       self.home_position, self.home_rotation,
+                                       goals+offset*twist[:, :3], shifted, self.gap)
+
+        position, attitude = reference(0.)
+        h = 1e-4
+        before_p, before_R = reference(-h)
+        after_p, after_R = reference(h)
+        velocity = (after_p-before_p)/(2.*h)
+        omega = Rotation.from_matrix(after_R @ before_R.transpose(0, 2, 1)).as_rotvec()/(2.*h)
+        tip = data.site_xpos[self.plant.tool]
+        tip_R = data.site_xmat[self.plant.tool].reshape(2, 3, 3)
+        error = Rotation.from_matrix(attitude @ tip_R.transpose(0, 2, 1)).as_rotvec()
+        desired = np.column_stack((velocity+22.*(position-tip), omega+18.*error))-twist
+        G, drift = generalized_velocity(self.plant, M, ports, data)
+        return self.joint_velocity(data, G, drift, desired.ravel())
+
+
 class Policy:
     def __init__(self, xml, home, cfg):
         self.cfg = cfg
         self.plant = Plant(xml,home,omega_body=np.zeros(3))
         self.prediction = Prediction(self.plant,cfg["estimator"],public=cfg["sensing"]=="public")
-        self.app = DualController(self.plant,cfg["gap_m"], shape_coordinate="geometric",
+        self.align_s = cfg.get("alignment_s", 0.)
+        controller = HomeApproachController if self.align_s else DualController
+        self.app = controller(self.plant,cfg["gap_m"], shape_coordinate="geometric",approach_start_s=self.align_s,
             first_port=cfg["first_port"],approach_seconds=cfg["approach_s"],port_stagger_s=cfg["stagger_s"],
             initial_joints=self.plant.data.qpos[self.plant.qj])
         self.both_since = None
@@ -67,7 +107,7 @@ class Policy:
         if not observation.latched[first]:
             if observation.contact[first]:
                 return Phase.FIRST_CONTACT
-            return Phase.APPROACH if time<self.cfg["approach_s"]*.8 else Phase.DUAL_SYNC
+            return Phase.APPROACH if time<self.align_s+self.cfg["approach_s"]*.8 else Phase.DUAL_SYNC
         if not observation.latched[second]:
             return Phase.SECOND_CONTACT if observation.contact[second] else Phase.FIRST_LATCH
         if self.reference is not None:
