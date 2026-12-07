@@ -93,7 +93,8 @@ def triad(scene,origin,rotation,length,width):
 def video(trace,cfg,xml,destination):
     if destination.exists():
         raise FileExistsError(destination)
-    plant = Plant(camera_xml(xml),cfg["home_left_joints_rad"],cfg["target_omega_body_rad_s"])
+    plant = Plant(camera_xml(xml),cfg["home_left_joints_rad"],cfg["target_omega_body_rad_s"],
+                  linear_velocity_W=cfg.get("target_linear_velocity_W_m_s"))
     m,d = plant.model,plant.data
     color_physical_geometry(m)
     renderer = mujoco.Renderer(m,VIEW_HEIGHT,VIEW_WIDTH,max_geom=1024)

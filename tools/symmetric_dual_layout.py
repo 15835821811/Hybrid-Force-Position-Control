@@ -75,10 +75,12 @@ def static_candidates():
     return results
 
 
-def dynamic_screen(candidate):
+def dynamic_screen(candidate, *, target_velocity_W=None, target_omega_body=TARGET_SPIN_BODY):
     """Thirteen kinematic snapshots and free dynamics on the same compiled model."""
     xml=mirrored_description(candidate["center_B_m"],candidate["tool_rotation_B"])
-    p=Plant(xml,candidate["left_joints_rad"])
+    linear = np.zeros(3) if target_velocity_W is None else np.asarray(target_velocity_W)
+    omega = np.asarray(target_omega_body)
+    p=Plant(xml,candidate["left_joints_rad"],omega,linear_velocity_W=linear)
     m,d=p.model,p.data
     checker=ClearanceCheck(p)
     span=np.linspace(0.,1.86,13)
@@ -90,7 +92,8 @@ def dynamic_screen(candidate):
     states=[]
     pre_gap=.0002
     for time in span:
-        target_R=TARGET_ROTATION@Rotation.from_rotvec(time*TARGET_SPIN_BODY).as_matrix()
+        target_R=TARGET_ROTATION@Rotation.from_rotvec(time*omega).as_matrix()
+        d.qpos[p.tq[:3]]=candidate["center_B_m"]+time*linear
         d.qpos[p.tq[3:]]=np.roll(Rotation.from_matrix(target_R).as_quat(),1)
         mujoco.mj_kinematics(m,d)
         target_p=d.site_xpos[p.goal].copy()
@@ -100,7 +103,8 @@ def dynamic_screen(candidate):
             s=float(np.clip((time-.16*i)/1.7,0,1))
             gap=INITIAL_GAP-(INITIAL_GAP-pre_gap)*s*s*(3.-2.*s)
             speed=-(INITIAL_GAP-pre_gap)*6.*s*(1.-s)/1.7
-            desired.append((target_p[i]-target_site_R[i,:,2]*gap, -speed*target_site_R[i,:,2]))
+            normal=target_site_R[i,:,2]
+            desired.append((target_p[i]-normal*gap,-speed*normal-gap*np.cross(target_R@omega,normal)))
 
         def error(q):
             d.qpos[p.qj]=q
@@ -113,7 +117,7 @@ def dynamic_screen(candidate):
         q_previous=solution.x
         d.qpos[p.qj]=q_previous
         d.qvel[:]=0.
-        d.qvel[p.tv[3:]]=TARGET_SPIN_BODY
+        d.qvel[p.tv]=np.r_[linear,omega]
         mujoco.mj_forward(m,d)
         fit_error=max(fit_error,float(np.max(abs(solution.fun[:12]))))
         min_margin=min(min_margin,float(np.min(p.clearance(d)-checker.minimum_clearance)))
@@ -133,7 +137,7 @@ def dynamic_screen(candidate):
     for q,dq,ddq in zip(states,dq_required,acceleration):
         d.qpos[:]=q
         d.qvel[:]=0.
-        d.qvel[p.tv[3:]]=TARGET_SPIN_BODY
+        d.qvel[p.tv]=np.r_[linear,omega]
         d.qvel[p.vj]=dq
         mujoco.mj_forward(m,d)
         M=mass_matrix(m,d)

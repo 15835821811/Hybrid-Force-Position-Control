@@ -138,7 +138,7 @@ def compile_description(xml):
 class Plant(DualPlant):
     """The inherited port activation and step paths, with exactly fourteen motors."""
 
-    def __init__(self, xml, left_joint_position, omega_body=TARGET_SPIN_BODY):
+    def __init__(self, xml, left_joint_position, omega_body=TARGET_SPIN_BODY, *, linear_velocity_W=None):
         m = self.model = compile_description(xml)
         d = self.data = mujoco.MjData(m)
         self.model_id = hashlib.sha256(xml.encode("utf-8")).hexdigest()
@@ -158,6 +158,8 @@ class Plant(DualPlant):
         self.torque = m.actuator_ctrlrange[:, 1].copy()
         d.qpos[self.qj] = np.r_[left_joint_position, JOINT_SIGNS*left_joint_position]
         d.qvel[self.tv[3:]] = omega_body
+        if linear_velocity_W is not None:
+            d.qvel[self.tv[:3]] = linear_velocity_W
         mujoco.mj_forward(m, d)
         self.check_boundary()
         self.collision_pairs = self.make_pairs()

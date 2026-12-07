@@ -22,6 +22,8 @@ SETTLE_SECONDS = 12.
 WINDOWS = {"nominal20": (18.,20.), "long60": (20.,80.), "relative20": (18.,20.)}
 LOAD_POSITION_LIMIT = .0005
 LOAD_ROTATION_LIMIT = float(np.deg2rad(.1))
+SPATIAL_TARGET_LINEAR_W = np.array([.004,.001,-.002])
+SPATIAL_TARGET_OMEGA_BODY = np.array([.020,np.sqrt(.080**2-.020**2-.015**2),-.015])
 
 
 def public_settings():

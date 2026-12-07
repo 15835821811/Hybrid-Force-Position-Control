@@ -59,7 +59,8 @@ def weld_offset_couple(plant,d,weld):
 
 
 def fixed_input(xml,cfg,trace):
-    plant = Plant(xml,cfg["home_left_joints_rad"],cfg["target_omega_body_rad_s"])
+    plant = Plant(xml,cfg["home_left_joints_rad"],cfg["target_omega_body_rad_s"],
+                  linear_velocity_W=cfg.get("target_linear_velocity_W_m_s"))
     m,d = plant.model,plant.data
     observer = Truth(plant)
     initial = observer.observe(d,split_momentum=True)

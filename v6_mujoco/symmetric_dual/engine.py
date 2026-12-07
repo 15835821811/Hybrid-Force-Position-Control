@@ -11,7 +11,7 @@ from v6_mujoco.dual_chain.engine import Truth, preview_latch
 from v6_mujoco.full_chain.journal import Journal
 from v6_mujoco.mission_audit.physics import constraint_jacobian
 
-from .book import CUBE_OUT, ROOT, git, load, operation, sha, write
+from .book import CUBE_OUT, RESERVE, ROOT, git, load, operation, sha, write
 from .contract import (ACTUAL_LOAD,CAPTURE_LIMITS,CONFIRMATION,LOAD_POSITION_LIMIT,LOAD_ROTATION_LIMIT,
                        TIMESTEP,WINDOWS)
 from .evaluate import evaluate
@@ -46,7 +46,7 @@ def safety(observer, d, ports, loads, clearance, pads, energy, initial):
 def run(name,cfg,*,development=True):
     xml,manifest = load_frozen_scene()
     home = manifest["left_start_joints_rad"]
-    plant = Plant(xml,home,cfg["target_omega_body_rad_s"])
+    plant = Plant(xml,home,cfg["target_omega_body_rad_s"],linear_velocity_W=cfg.get("target_linear_velocity_W_m_s"))
     m,d = plant.model,plant.data
     assert m.opt.timestep==TIMESTEP
     policy = Policy(xml,home,cfg)
@@ -58,7 +58,9 @@ def run(name,cfg,*,development=True):
     stage_codes = {phase.name:int(phase) for phase in Phase}
     assert not folder.exists()
 
-    with operation(name,"formal",reserve_for_qualification=development):
+    reserved_trials = (4 if cfg.get("motion_case")=="spatial" else RESERVE["formal_attempts"]) if development else 0
+    reserved_steps = RESERVE["integration_steps"] if development else 0
+    with operation(name,"formal",reserved_trials=reserved_trials,reserved_steps=reserved_steps):
         folder.mkdir(parents=True)
         (folder/"model.xml").write_bytes(xml.encode("utf-8"))
         write(folder/"config.json",dict(**cfg,model_id=plant.model_id,source_git=git(ROOT,"rev-parse","HEAD"),

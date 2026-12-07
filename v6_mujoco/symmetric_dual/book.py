@@ -54,13 +54,11 @@ def replace_result(path, value):
 
 
 @contextmanager
-def operation(name, kind, *, reserve_for_qualification=False):
+def operation(name, kind, *, reserved_trials=0, reserved_steps=0):
     register()
     before = current()["used"]
     if not name.replace("_", "").isalnum():
         raise ValueError("Use a distinct letter, digit, or underscore operation identifier")
-    reserved_trials = RESERVE["formal_attempts"] if reserve_for_qualification else 0
-    reserved_steps = RESERVE["integration_steps"] if reserve_for_qualification else 0
     if kind == "formal" and before["formal_attempts"] >= LIMITS["formal_attempts"]-reserved_trials:
         raise RuntimeError("Formal trial budget or reserved qualification allocation exhausted")
     dest = OUT/"operations"/name
