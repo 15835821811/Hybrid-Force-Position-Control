@@ -114,16 +114,35 @@ def replay(trial):
 
 
 def render(trial):
-    from tools.symmetric_dual_media import plot_spatial_motion, plot_trace, video
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from unittest.mock import patch
+    from xml.etree import ElementTree
+
+    from tools import symmetric_dual_media as media
 
     folder, cfg, verdict, xml = trial_artifacts(trial)
     trace = read(folder/"raw")
-    curve, spatial = folder/"physical_curves.png", folder/"spatial_kinematics.png"
-    plot_trace(trace, verdict, curve)
-    plot_spatial_motion(trace, verdict, spatial)
-    result = video(trace, cfg, xml, folder/"full_fixed_world.mp4")
-    write(folder/"media.json", dict(**result, curve_sha256=sha(curve), spatial_kinematics_sha256=sha(spatial),
-                                    raw_index_sha256=verdict["raw_index_sha256"]))
+    archived_cameras = media.camera_xml
+
+    def home_cameras(scene):
+        root = ElementTree.fromstring(archived_cameras(scene))
+        root.find("./worldbody/camera[@name='physical_top']").set("fovy", "1.94")
+        root.find("./worldbody/camera[@name='physical_front']").set("fovy", "1.15")
+        return ElementTree.tostring(root, encoding="unicode")
+
+    with TemporaryDirectory(dir=folder, prefix=".render-") as temporary:
+        stage = Path(temporary)
+        curve, spatial = stage/"physical_curves.png", stage/"spatial_kinematics.png"
+        movie, manifest = stage/"full_fixed_world.mp4", stage/"media.json"
+        media.plot_trace(trace, verdict, curve)
+        media.plot_spatial_motion(trace, verdict, spatial)
+        with patch.object(media, "camera_xml", home_cameras):
+            result = media.video(trace, cfg, xml, movie)
+        write(manifest, dict(**result, curve_sha256=sha(curve), spatial_kinematics_sha256=sha(spatial),
+                             raw_index_sha256=verdict["raw_index_sha256"]))
+        for artifact in (curve, spatial, movie, manifest):
+            artifact.replace(folder/artifact.name)
 
 
 def main():
