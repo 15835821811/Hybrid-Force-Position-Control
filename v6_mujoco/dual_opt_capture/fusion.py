@@ -19,6 +19,7 @@ class FusionSettings:
     alignment_s: float = 2.
     approach_s: float = 1.7
     base_weight: float = .10
+    single_lock_energy_weight: float = 0.
 
     def __post_init__(self):
         if (self.alignment_s != 2. or not isfinite(self.approach_s)
@@ -26,6 +27,8 @@ class FusionSettings:
             raise ValueError("Invalid common alignment or approach duration")
         if not isfinite(self.base_weight) or not 0. <= self.base_weight <= 1.:
             raise ValueError("Invalid dimensionless base rate weight")
+        if not isfinite(self.single_lock_energy_weight) or not 0. <= self.single_lock_energy_weight <= 1.:
+            raise ValueError("Invalid single-lock kinetic-energy weight")
 
 
 class FusionApproach(HomeApproachController):
@@ -59,6 +62,7 @@ class FusionApproach(HomeApproachController):
         # twist, including momentum exchange and any measured soft-weld drift.
         velocity_offset = data.qvel - Q @ data.qvel[plant.vj]
         self.Q, self.velocity_offset = Q, velocity_offset
+        self.mass = M
         return J @ Q, J @ velocity_offset
 
     def desired_velocity(self, data, ports, loads, M):
@@ -135,6 +139,13 @@ class FusionApproach(HomeApproachController):
                                .2 * np.eye(Z.shape[1])))
         targets = np.r_[base_scale * (desired_base_rate - base_drift - Jb @ bounded_primary),
                         shape_scale * (shape_rate - shape_J @ bounded_primary), np.zeros(Z.shape[1])]
+        if self.single_since is not None and self.settings.single_lock_energy_weight > 0.:
+            # At constant total momentum the rigid component is fixed. The
+            # kinetic metric therefore penalizes internal motion in this tangent.
+            energy_scale = np.sqrt(self.settings.single_lock_energy_weight / (2. * .01))
+            mass_factor = energy_scale * np.linalg.cholesky(self.mass).T
+            objective = np.vstack((objective, mass_factor @ self.Q @ Z))
+            targets = np.r_[targets, -mass_factor @ (self.velocity_offset + self.Q @ bounded_primary)]
         delta = authority * (Z @ np.linalg.lstsq(objective, targets, rcond=None)[0])
         bound = np.where(delta > 0., speed - bounded_primary, speed + bounded_primary)
         usable = np.abs(delta) > 1e-14
