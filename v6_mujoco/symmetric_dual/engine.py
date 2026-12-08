@@ -44,7 +44,8 @@ def safety(observer, d, ports, loads, clearance, pads, energy, initial):
     return reason
 
 
-def run(name,cfg,*,development=True,run_output=CUBE_OUT,ledger_output=OUT,registration=None):
+def run(name,cfg,*,development=True,run_output=CUBE_OUT,ledger_output=OUT,registration=None,
+        minimum_end_s=0.,positive_confirmation=False,extra_record=None):
     xml,manifest = load_frozen_scene()
     if "home_layout_sha256" in cfg:
         layout = HOME_OUT/"layout.json"
@@ -94,10 +95,12 @@ def run(name,cfg,*,development=True,run_output=CUBE_OUT,ledger_output=OUT,regist
                 acceleration_left = d.qacc[plant.vj].copy()
                 packet = frontend.sample(plant,loads_left)
                 actual_ready = [clock.update(time,bool(loads_left["contacts"][i] and loads_left["normal_N"][i]<=2.
+                    and (not positive_confirmation or loads_left["normal_N"][i]>0.)
                     and loads_left["rho"][i]<=ACTUAL_LOAD and np.all(capture[i]<=CAPTURE_LIMITS)))
                     for i,clock in enumerate(clocks)]
                 reason = safety(observe,d,before,loads_left,clearance,gaps,energy,initial)
-                completed = both_since is not None and time-both_since >= WINDOWS[cfg["window"]][1]-1e-9
+                completed = (both_since is not None and time>=minimum_end_s-1e-9
+                             and time-both_since >= WINDOWS[cfg["window"]][1]-1e-9)
                 deadline = both_since is None and time>=cfg["capture_deadline_s"]-1e-9
                 decided = False
                 decision = Decision(policy.last_phase)
@@ -167,6 +170,8 @@ def run(name,cfg,*,development=True,run_output=CUBE_OUT,ledger_output=OUT,regist
                     fixed_reference_active=policy.reference is not None,
                     fixed_reference_W=np.full((3,3),np.nan) if policy.reference is None else policy.reference,
                     **packet.record(),**policy.prediction.estimate_record(),**energy)
+                if extra_record is not None:
+                    row.update(extra_record(policy, plant, loads_left, decided))
                 journal.append(row)
                 if round(time/m.opt.timestep)%1000==0 or not outgoing:
                     print(f"t={time:.3f}, {stage.name}, rho={max(loads_right['rho']):.5f}, {status}",flush=True)
