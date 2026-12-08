@@ -31,32 +31,34 @@ def world_rate(trace, quantity):
 
 
 def capture_panels(target, runs, traces):
-    q = runs["B3"]
-    trace = traces["B3"]
+    joint = runs["B3"]["plan"]
+    label = "B3" if any(joint["left_shape_coefficients"] + joint["right_shape_coefficients"]) else "B2"
+    q = runs[label]
+    trace = traces[label]
     ref = traces["B0"]
     fig, ax = plt.subplots(2, 2, figsize=(7.4, 4.1), sharex=True, layout="constrained")
     colors = ("#0072b2", "#d55e00")
-    for port, label in enumerate(("Left", "Right")):
+    for port, side in enumerate(("Left", "Right")):
         color = colors[port]
         ax[0,port].semilogy(ref["time_s"], 1e3*np.maximum(ref["capture_si"][:, port, 0], 1e-10),
                             color="#252525", ls="--", label="B0")
         ax[0,port].semilogy(trace["time_s"], 1e3*np.maximum(trace["capture_si"][:, port, 0], 1e-10),
-                            color=color, label="B3")
+                            color=color, label=label)
         ax[0,port].axhline(.1, color=".55", lw=.7, ls=":")
         ax[1,port].plot(ref["time_s"], np.rad2deg(ref["arm_shape_angle_actual_rad"][:, port]),
                         color="#252525", ls="--", label="B0 actual")
         ax[1,port].plot(trace["time_s"], np.rad2deg(trace["arm_shape_angle_actual_rad"][:, port]),
-                        color=color, label="B3 actual")
+                        color=color, label=f"{label} actual")
         ax[1,port].plot(trace["time_s"], np.rad2deg(trace["arm_shape_reference_rad"][:, port]),
-                        color=color, ls=":", label="B3 reference")
+                        color=color, ls=":", label=f"{label} reference")
         ev = q["events"][port]
         for axis in ax[:,port]:
             if ev["first_contact_s"] is not None:
                 axis.axvline(ev["first_contact_s"], color=".55", lw=.7, ls="--")
             axis.axvline(ev["actual_latch_s"], color=color, alpha=.5, lw=.8)
             axis.set_xlim(0., 6.)
-        ax[0,port].set_ylabel(f"{label} position error (mm)")
-        ax[1,port].set_ylabel(f"{label} arm angle (deg)")
+        ax[0,port].set_ylabel(f"{side} position error (mm)")
+        ax[1,port].set_ylabel(f"{side} arm angle (deg)")
         ax[1,port].set_xlabel("Time since initialization (s)")
     ax[0,1].legend(loc="upper right", ncol=2)
     ax[1,1].legend(loc="best", fontsize=8)

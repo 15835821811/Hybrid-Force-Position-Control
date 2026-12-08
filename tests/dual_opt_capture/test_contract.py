@@ -75,6 +75,24 @@ class PhysicalReadback(unittest.TestCase):
         check = e.load_json(DEFAULT_STUDY / "parallel_check.json")
         self.assertEqual(check["status"], "PASS")
 
+    @unittest.skipUnless((DEFAULT_STUDY / "batches/s01_b01_summary.json").exists(), "Requires P2 study")
+    def test_matched_slots_and_distinct_method_designs(self):
+        from collections import Counter
+
+        folder = DEFAULT_STUDY / "batches"
+        for mapping in sorted(folder.glob("s01_b*_manifest.json")):
+            source = e.load_json(mapping)
+            self.assertEqual(len({job["id"] for job in source["jobs"]}), 72)
+            self.assertEqual({job["sensor_seed"] for job in source["jobs"]}, {61813})
+            for method in ("B1", "B2", "B3"):
+                plans = [Plan(**job["plan"]) for job in source["jobs"] if job["method"] == method]
+                expected = {"LEFT_FIRST": 24} if method == "B2" else {"LEFT_FIRST": 12, "RIGHT_FIRST": 12}
+                self.assertEqual(Counter(plan.mode_order for plan in plans), expected)
+                if method == "B1":
+                    self.assertTrue(all(plan.vector[2:] == (0., 0., 0., 0.) for plan in plans))
+                if method == "B2":
+                    self.assertTrue(all(plan.vector[:2] == Plan().vector[:2] for plan in plans))
+
 
 if __name__ == "__main__":
     unittest.main()

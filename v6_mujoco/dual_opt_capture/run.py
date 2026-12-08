@@ -6,7 +6,7 @@ for variable in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "
     os.environ[variable] = "1"
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 import shutil
 from time import perf_counter, time
@@ -49,9 +49,10 @@ def receipt(path):
 
 def worker(job):
     directory = Path(job["directory"])
-    with own_file(directory / "worker.lock"):
-        return physical.evaluate_candidate(Plan(**job["plan"]), job["case"], job["horizon"],
-                                           job["budget"], directory)
+    with own_file(directory / "worker.lock"), (directory / "worker.log").open("w", encoding="utf-8") as log:
+        with redirect_stdout(log):
+            return physical.evaluate_candidate(Plan(**job["plan"]), job["case"], job["horizon"],
+                                               job["budget"], directory)
 
 
 class Study:
@@ -764,7 +765,7 @@ def replay_record(study, source):
     from .adapter import Step2Adapter
     from tools import symmetric_dual_replay as referee
 
-    name = "replay_" + source["id"]
+    name = "replay_v2_" + source["id"]
     plan = Plan(**source["plan"])
     prior, job = study.reserve(name, plan, source["case"], source["horizon"], validation=True, replicate=True)
     if job is None:
@@ -789,11 +790,14 @@ def replay_record(study, source):
     def no_integration(*args, **kwargs):
         raise RuntimeError("Public-input readback may not integrate the physical plant")
 
+    def fixed_input_plant(xml, *args, **kwargs):
+        return adapter.truth_plant(xml)
+
     report = dict(id=name, input_sha256=job["input_sha256"], source_id=source["id"],
                   raw_index_sha256=source["raw_index_sha256"], replay_source=str(run / "raw"),
                   status="REPLAY_FAIL", physical_pass=False, attempt_dir=str(path))
     try:
-        with patch.object(referee, "Plant", adapter.truth_plant), patch.object(physical.mujoco, "mj_step", counted_step):
+        with patch.object(referee, "Plant", fixed_input_plant), patch.object(physical.mujoco, "mj_step", counted_step):
             fixed, dynamics = referee.fixed_input(xml, config, trace)
         with patch.object(referee, "Policy", adapter.policy_factory), patch.object(physical.mujoco, "mj_step", no_integration):
             public = referee.control_time(xml, config, trace)
@@ -820,6 +824,15 @@ def replays(study, args):
     if args.include_long:
         path = study.path / "longhold.json"
         ids.extend(row["id"] for row in physical.load_json(path)["runs"] if row["physical_pass"])
+    old_path = study.path / "replay_summary.json"
+    if old_path.exists():
+        previous = physical.load_json(old_path)
+        preserved = study.path / "replay_v1_summary.json"
+        if not preserved.exists() and any(
+            Path(row["result"]).name.startswith("replay_") and not Path(row["result"]).name.startswith("replay_v2_")
+            for row in previous
+        ):
+            physical.write_atomic(preserved, previous)
     records = [replay_record(study, study.result(name)) for name in dict.fromkeys(ids)]
     physical.write_atomic(study.path / "replay_summary.json", [
         dict(source=record["source_id"], status=record["status"], steps=record["steps"],
@@ -828,6 +841,45 @@ def replays(study, args):
         raise ValueError("An independent replay failed; inspect the preserved replay result")
     if "replays" not in study.progress["completed_tasks"]:
         study.progress["completed_tasks"].append("replays")
+    study.save()
+
+
+def ablations(study, args):
+    from dataclasses import replace
+
+    core = latest_validation(study)
+    joint = study.result(core["selected"]["B3"]["id"])
+    plan = Plan(**joint["plan"])
+    status = "APPLICABLE" if any(coef for arm in plan.coefficients for coef in arm) else "ZERO_SHAPE_AT_SELECTED_B3"
+    controls = physical.load_json(study.path / "controls_frozen.json")
+    table = []
+    if status == "APPLICABLE":
+        anchor = Plan()
+        deletions = dict(drop_shape=replace(plan, left_shape_coefficients=(0., 0.), right_shape_coefficients=(0., 0.)),
+                         drop_timing_order=replace(plan, mode_order=anchor.mode_order,
+                             approach_duration_s=anchor.approach_duration_s, port_stagger_s=anchor.port_stagger_s))
+        for label, altered in deletions.items():
+            row = study.execute(f"ablation_{core['checkpoint']}_{label}", altered, horizon="post20", validation=True)
+            table.append(dict(deletion=label, id=row["id"], status=row["status"],
+                              metrics=row["metrics"], plan=row["plan"], score=score(row, controls)))
+    physical.write_atomic(study.path / "p4_ablation.json", dict(
+        seed=1, checkpoint=core["checkpoint"], status=status, joint_plan_id=joint["id"], frozen_plan_deletions=table,
+        equal_budget_reoptimizations={method: core["selected"][method] for method in ("B1", "B2")},
+        scope="Fixed-plan deletions answer dependence at the selected solution; B1/B2 reoptimize under restricted spaces."))
+    if "P4" not in study.progress["completed_tasks"]:
+        study.progress["completed_tasks"].append("P4")
+    study.save()
+
+
+def extend_validation_reserve(study, required, reason):
+    progress = study.progress
+    increase = required - progress["validation_reserve_remaining_steps"]
+    if increase <= 0:
+        return
+    if progress["used_physics_steps"] + progress["reserved_inflight_steps"] + required > progress["approved_physics_step_cap"]:
+        raise RuntimeError("STUDY_VALIDATION_RESERVE_UNAVAILABLE")
+    progress["validation_reserve_remaining_steps"] += increase
+    progress.setdefault("validation_reserve_adjustments", []).append(dict(extra_steps=increase, reason=reason))
     study.save()
 
 
@@ -842,6 +894,9 @@ def robustness(study, args):
     cases = protocol["fixed_cases"]
     jobs = [dict(id=f"P5A_{case}_{method}", case=case, plan=current, horizon="post20", validation=True)
             for case in cases for method, current in (("B0", Plan().as_dict()), ("fixed", plan))]
+    remaining = sum(job["id"] not in study.progress["results"] for job in jobs)
+    extend_validation_reserve(study, remaining*13_000 + 2*33_000 + 2*33_000 + 3*13_000,
+                              "Fixed-plan paired pressure suite, two long holds, and checked replays")
     physical.write_atomic(study.path / "p5a_manifest.json", dict(frozen_plan_sha256=plan_ID, jobs=jobs))
     rows = execute_many(study, jobs, study.progress["workers"])
     table = []
@@ -859,9 +914,8 @@ def robustness(study, args):
                           published_sensor_contract=cases_meta["sensors"], B0=short_ref(b0), fixed=short_ref(fixed)))
     physical.write_atomic(path, dict(protocol="P5-A fixed plan", plan=plan, frozen_plan_sha256=plan_ID,
                                     default_method=core["default_method"], cases=len(cases), rows=table))
-    for label in ("P5-A",):
-        if label not in study.progress["completed_tasks"]:
-            study.progress["completed_tasks"].append(label)
+    if "P5-A" not in study.progress["completed_tasks"]:
+        study.progress["completed_tasks"].append("P5-A")
     study.progress.update(phase="P5", next_action="Run the declared nominal and pressure 60 s checks")
     study.save()
     print(f"P5-A fixed plan: {sum(pair['fixed']['physical_pass'] for pair in table)}/{len(cases)}; "
@@ -901,13 +955,16 @@ def main():
     cli.set_defaults(action=probes)
     cli = commands.add_parser("optimize")
     cli.add_argument("--seed", type=int, choices=(1, 2, 3), default=1)
-    cli.add_argument("--batches", type=int, choices=(1, 2, 3, 4), default=1)
+    cli.add_argument("--batches", type=int, choices=(0, 1, 2, 3, 4), default=1,
+                     help="Use zero to rebuild the checkpoint index from committed results")
+    cli.add_argument("--resume", type=Path, help="Resume the manifest and ledger in this study directory")
     cli.add_argument("--workers", type=int, choices=range(1, 13))
     cli.set_defaults(action=optimize)
     cli = commands.add_parser("validate")
     cli.add_argument("--seed", type=int, choices=(1, 2, 3), default=1)
     cli.set_defaults(action=validate)
     commands.add_parser("predeclare-p5").set_defaults(action=predeclare_p5)
+    commands.add_parser("ablations").set_defaults(action=ablations)
     commands.add_parser("robustness").set_defaults(action=robustness)
     commands.add_parser("longhold").set_defaults(action=longhold)
     cli = commands.add_parser("replay")
@@ -922,6 +979,8 @@ def main():
     cli.set_defaults(action=lambda study, args: study.execute(args.id, Plan.read(args.plan), args.case, args.horizon,
                                                              validation=args.horizon != "short"))
     args = parser.parse_args()
+    if getattr(args, "resume", None) is not None:
+        args.study = args.resume
     with own_file(args.study / "study.lock"):
         study = Study(args.study)
         study.recover()
