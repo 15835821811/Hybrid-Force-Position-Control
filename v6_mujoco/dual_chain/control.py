@@ -56,15 +56,21 @@ class DualController:
         self.hold_since = None
         self.last_rank = 0
 
-    def nominal_weld_request(self, data, ports, loads, margins=None):
+    def weld_readiness(self, data, ports, loads, margins=None, *, positive_force=False):
         plant = self.plant
         active = data.eq_active[plant.welds]
         ready = []
         for i, port in enumerate(ports):
             values=port.values() if margins is None else port.values()+margins[i]
             eligible = (not active[i] and loads["contacts"][i] and loads["normal_N"][i]<=2.
+                        and (not positive_force or loads["normal_N"][i]>0.)
                         and loads["rho"][i]<.8 and np.all(values<=CAPTURE_LIMITS))
             ready.append(self.confirmation[i].update(data.time, eligible))
+        return ready
+
+    def nominal_weld_request(self, data, ports, loads, margins=None):
+        ready = self.weld_readiness(data, ports, loads, margins)
+        active = data.eq_active[self.plant.welds]
         first, second = self.first_port, 1 - self.first_port
         if ready[first]:
             return first
@@ -74,14 +80,11 @@ class DualController:
 
     def desired_velocity(self,data,ports,loads,M):
         plant = self.plant
-        G, drift = generalized_velocity(plant,M,ports,data)
+        G, drift = self.task_velocity_map(data,ports,M)
         desired = []
         for i, port in enumerate(ports):
             n = port.target_R[:,2]
-            start = self.approach_start_s + self.port_stagger_s*(i != self.first_port)
-            t = float(np.clip((data.time - start) / self.approach_seconds, 0., 1.))
-            gap = self.gap-(self.gap+.000055)*t*t*(3-2*t)
-            rate = -(self.gap+.000055)*6*t*(1-t)/self.approach_seconds
+            gap, rate = self.approach_reference(data.time, i)
             if data.eq_active[plant.welds[i]]:
                 gap, rate = 0.,0.
             if self.force_enabled and loads["contacts"][i]:
@@ -90,6 +93,16 @@ class DualController:
             linear = 22.*(port.p_error-n*gap)-rate*n-gap*np.cross(port.target_J[3:]@data.qvel,n)
             desired.extend(np.r_[linear, 18.*port.r_error])
         return self.joint_velocity(data, G, drift, np.asarray(desired))
+
+    def approach_reference(self, time, port):
+        start = self.approach_start_s + self.port_stagger_s*(port != self.first_port)
+        t = float(np.clip((time - start) / self.approach_seconds, 0., 1.))
+        gap = self.gap-(self.gap+.000055)*t*t*(3-2*t)
+        rate = -(self.gap+.000055)*6*t*(1-t)/self.approach_seconds
+        return gap, rate
+
+    def task_velocity_map(self, data, ports, M):
+        return generalized_velocity(self.plant,M,ports,data)
 
     def joint_velocity(self, data, G, drift, desired):
         self.last_rank = int(np.linalg.matrix_rank(G))

@@ -8,7 +8,7 @@ from scipy.spatial.transform import Rotation
 
 from v6_mujoco.dual_chain.allocation import allocate
 from v6_mujoco.dual_chain.control import DualController
-from v6_mujoco.dual_chain.dynamics import closed_response, generalized_velocity
+from v6_mujoco.dual_chain.dynamics import closed_response
 from v6_mujoco.dual_chain.engine import preview_latch
 from v6_mujoco.mission_audit.physics import point_jacobian, relative_motion
 
@@ -80,7 +80,7 @@ class HomeApproachController(DualController):
         tip_R = data.site_xmat[self.plant.tool].reshape(2, 3, 3)
         error = Rotation.from_matrix(attitude @ tip_R.transpose(0, 2, 1)).as_rotvec()
         desired = np.column_stack((velocity+22.*(position-tip), omega+18.*error))-twist
-        G, drift = generalized_velocity(self.plant, M, ports, data)
+        G, drift = self.task_velocity_map(data, ports, M)
         return self.joint_velocity(data, G, drift, desired.ravel())
 
 
@@ -117,6 +117,10 @@ class Policy:
             return Phase.RELATIVE_HOLD
         return Phase.LOAD_BALANCE
 
+    def latch_candidates(self, data, ports, loads):
+        request = self.app.nominal_weld_request(data, ports, loads, margins=self.capture_margins)
+        return () if request is None else (request,)
+
     def decide(self, observation):
         control = self.prediction.update(observation)
         time = observation.telemetry.time
@@ -151,10 +155,11 @@ class Policy:
 
         if np.all(observation.latched):
             return decision
-        request = self.app.nominal_weld_request(d,ports,loads,margins=self.capture_margins)
-        if request is not None:
-            decision.request = request
-            candidate,decision.proof = preview_latch(plant,d,request,command,rho_limit=PREDICTED_LOAD)
+        for request in self.latch_candidates(d, ports, loads):
+            candidate,proof = preview_latch(plant,d,request,command,rho_limit=PREDICTED_LOAD)
+            if decision.request < 0 or candidate is not None:
+                decision.request, decision.proof = request, proof
             if candidate is not None:
                 decision.command,decision.approved = candidate,request
+                break
         return decision

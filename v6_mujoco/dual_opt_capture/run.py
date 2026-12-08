@@ -978,7 +978,15 @@ def main():
     cli.add_argument("--horizon", choices=physical.HORIZONS, default="short")
     cli.set_defaults(action=lambda study, args: study.execute(args.id, Plan.read(args.plan), args.case, args.horizon,
                                                              validation=args.horizon != "short"))
+    cli = commands.add_parser("fusion", help="Run the state-triggered, full nominal capture")
+    cli.add_argument("--settings", type=Path, default=CONFIG / "fusion.json")
+    cli.add_argument("--id", default="fusion_nominal")
     args = parser.parse_args()
+    if args.command == "fusion":
+        from .fusion_run import run_nominal
+        directory = ROOT / "output/dual_capture_fusion" if args.study == DEFAULT_STUDY else args.study
+        run_nominal(directory.resolve(), args.settings, args.id)
+        return
     if getattr(args, "resume", None) is not None:
         args.study = args.resume
     with own_file(args.study / "study.lock"):

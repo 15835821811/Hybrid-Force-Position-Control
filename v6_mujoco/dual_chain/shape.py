@@ -28,12 +28,16 @@ class DualArmShape:
             raise ValueError("Geometric arm-angle coordinate reached its singularity margin")
         return np.array([sample.angle_rad for sample in samples])
 
-    def correction(self,data,task_jacobian,primary):
+    def kinematics(self, data):
         angles=self.observe(data)
-        error=(self.geometry_reference-angles+np.pi)%(2*np.pi)-np.pi
         shape_J=np.zeros((2,14))
         for i,arm in enumerate(self.arms):
             shape_J[i,7*i:7*(i+1)]=arm.jacobian(copy(data))
+        return angles, shape_J
+
+    def correction(self,data,task_jacobian,primary):
+        angles,shape_J=self.kinematics(data)
+        error=(self.geometry_reference-angles+np.pi)%(2*np.pi)-np.pi
         _,s,Vh=np.linalg.svd(task_jacobian,full_matrices=True)
         rank=np.count_nonzero(s>max(task_jacobian.shape)*np.finfo(float).eps*s[0])
         Z=Vh[rank:].T

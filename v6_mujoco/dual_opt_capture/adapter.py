@@ -30,13 +30,10 @@ def legacy():
         sys.path.remove(str(STEP2))
 
 
-import mujoco
 import numpy as np
 
-from v6_mujoco.adaptive_capture.contracts import skew
-from v6_mujoco.dual_chain.dynamics import mass_matrix
+from v6_mujoco.dual_chain.dynamics import mass_matrix, single_weld_joint_map
 from v6_mujoco.dual_chain.shape import DualArmShape
-from v6_mujoco.mission_audit.physics import constraint_jacobian
 
 PORT_LEVER_M = .1
 TWIST_SCALE = np.array([1., 1., 1., PORT_LEVER_M, PORT_LEVER_M, PORT_LEVER_M])
@@ -50,24 +47,7 @@ def shape_tasks(plant, data, free_task, ports):
     if np.all(locked):
         raise ValueError("Dual-lock mode belongs to the common post-capture controller")
 
-    # Variations conserve total spatial momentum about the base origin. Its
-    # covectors are K.T @ M, with K spanning common-world rigid-body motion.
-    rigid = np.zeros((plant.model.nv, 6))
-    origin = data.xpos[plant.base]
-    for body, velocity in ((plant.base, plant.bv), (plant.target, plant.tv)):
-        rigid[velocity[:3], :3] = np.eye(3)
-        rigid[velocity[:3], 3:] = -skew(data.xpos[body] - origin)
-        rigid[velocity[3:], 3:] = data.xmat[body].reshape(3, 3).T
-    equality = data.efc_type == int(mujoco.mjtConstraint.mjCNSTR_EQUALITY)
-    weld = constraint_jacobian(plant.model, data)[equality]
-    if weld.shape != (6, plant.model.nv):
-        raise ValueError("Expected six active weld rows for the single-lock mode")
-    momentum = rigid.T @ mass_matrix(plant.model, data)
-    rows = np.vstack((momentum, weld))
-    free = np.r_[plant.bv, plant.tv]
-    Q = np.zeros((plant.model.nv, 14))
-    Q[plant.vj] = np.eye(14)
-    Q[free] = np.linalg.solve(rows[:, free], -rows[:, plant.vj])
+    Q, weld = single_weld_joint_map(plant, data, mass_matrix(plant.model, data))
     open_port = ports[int(np.flatnonzero(~locked)[0])]
     return open_port.relative_J @ Q, weld @ Q
 
@@ -154,7 +134,6 @@ class Step2Adapter:
 
     def policy_factory(self, xml, home, ignored):
         plan = self.plan
-        clock = self.decision_times_ns
 
         class ReferencePolicy(self.policy_type):
             def __init__(self, content, joints, policy_config):
@@ -164,13 +143,6 @@ class Step2Adapter:
                     self.app = ReferenceApproach(inherited.plant, policy_config)
                     self.app.arm_angles = ReferenceAngles(self.plant, plan, self.app.arm_angles)
 
-            def decide(self, packet):
-                start = perf_counter_ns()
-                try:
-                    return super().decide(packet)
-                finally:
-                    clock.append(perf_counter_ns() - start)
-
         from controller import HomeIntervention
 
         class ReferenceApproach(HomeIntervention):
@@ -178,7 +150,20 @@ class Step2Adapter:
                 self.arm_angles.ports = ports
                 return super().desired_velocity(data, ports, loads, M)
 
-        self.policy = ReferencePolicy(xml, home, self.policy_config)
+        return self.timed_policy(ReferencePolicy, xml, home)
+
+    def timed_policy(self, policy_type, xml, home):
+        clock = self.decision_times_ns
+
+        class TimedPolicy(policy_type):
+            def decide(self, packet):
+                start = perf_counter_ns()
+                try:
+                    return super().decide(packet)
+                finally:
+                    clock.append(perf_counter_ns() - start)
+
+        self.policy = TimedPolicy(xml, home, self.policy_config)
         return self.policy
 
     def extra_record(self, policy, plant, loads_left, decided):

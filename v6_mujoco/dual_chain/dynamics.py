@@ -6,6 +6,7 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from v6_mujoco.adaptive_capture.contracts import skew
 from v6_mujoco.mission_audit.physics import constraint_jacobian
 
 
@@ -41,13 +42,39 @@ def mass_matrix(model, data):
     return mass
 
 
-def generalized_velocity(plant, M, ports, data):
-    """Free-base map plus the independently measured nonzero momentum drift."""
-    J = np.vstack([p.relative_J for p in ports])
+def free_base_joint_map(plant, M):
+    """Velocity variations at fixed instantaneous robot momentum and target twist."""
     Q = np.zeros((plant.model.nv, 14))
     Q[plant.vj] = np.eye(14)
     Q[plant.bv] = -np.linalg.solve(M[np.ix_(plant.bv, plant.bv)], M[np.ix_(plant.bv, plant.vj)])
+    return Q
+
+
+def generalized_velocity(plant, M, ports, data):
+    """Free-base map plus the independently measured nonzero momentum drift."""
+    J = np.vstack([p.relative_J for p in ports])
+    Q = free_base_joint_map(plant, M)
     return J@Q, J@(data.qvel-Q@data.qvel[plant.vj])
+
+
+def single_weld_joint_map(plant, data, M):
+    """Joint variations tangent to the active weld and at fixed total momentum."""
+    rigid = np.zeros((plant.model.nv, 6))
+    origin = data.xpos[plant.base]
+    for body, velocity in ((plant.base, plant.bv), (plant.target, plant.tv)):
+        rigid[velocity[:3], :3] = np.eye(3)
+        rigid[velocity[:3], 3:] = -skew(data.xpos[body] - origin)
+        rigid[velocity[3:], 3:] = data.xmat[body].reshape(3, 3).T
+    equality = data.efc_type == int(mujoco.mjtConstraint.mjCNSTR_EQUALITY)
+    weld = constraint_jacobian(plant.model, data)[equality]
+    if weld.shape != (6, plant.model.nv):
+        raise ValueError("Expected six active weld rows for the single-lock mode")
+    rows = np.vstack((rigid.T @ M, weld))
+    free = np.r_[plant.bv, plant.tv]
+    Q = np.zeros((plant.model.nv, 14))
+    Q[plant.vj] = np.eye(14)
+    Q[free] = np.linalg.solve(rows[:, free], -rows[:, plant.vj])
+    return Q, weld
 
 
 def closed_response(plant, data, M):

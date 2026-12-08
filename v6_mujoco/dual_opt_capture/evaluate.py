@@ -1,5 +1,6 @@
 """Continuous physical evaluation using the Step 2 engine and independent windows."""
 from contextlib import contextmanager
+from dataclasses import asdict
 from functools import lru_cache
 from hashlib import sha256
 import json
@@ -94,9 +95,10 @@ def case_config(case, plan):
     return config
 
 
-def physical_identity(plan, case, horizon):
+def physical_identity(plan, case, horizon, *, fusion=None):
+    parameters = plan.physical_parameters() if fusion is None else asdict(fusion)
     return digest(dict(baseline=BASELINE, code=code_identity(), model=MODEL_SHA, layout=LAYOUT_SHA,
-                       parameters=plan.physical_parameters(), case=case, dt_s=DT,
+                       parameters=parameters, case=case, dt_s=DT,
                        effective_config=case_config(case, plan), horizon=horizon,
                        recording="light" if horizon == "short" else "full", environment=environment(),
                        objective=plan.objective_definition_id))
@@ -379,7 +381,7 @@ def assess_record(run_folder, trace, plant, horizon, steps, decision_times_ns):
                 shape=shape_diagnostics(trace), raw_index_sha256=q["raw_index_sha256"], raw_directory="runs/capture/raw")
 
 
-def evaluate_candidate(plan, case, horizon, budget, directory):
+def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
     """Start at the frozen keyframe. The policy factory closes only over the public config."""
     started = perf_counter()
     token, timeout_s = budget["max_steps"], budget["timeout_s"]
@@ -388,16 +390,24 @@ def evaluate_candidate(plan, case, horizon, budget, directory):
     legacy()
     from v6_mujoco.symmetric_dual import engine
 
-    identity = physical_identity(plan, case, horizon)
+    identity = physical_identity(plan, case, horizon, fusion=fusion)
     if sha(SCENE) != MODEL_SHA or sha(LAYOUT) != LAYOUT_SHA:
         raise ValueError("Frozen inputs changed")
     config = case_config(case, plan)
     config.update(window={"short": "dual_opt_prefix", "post20": "relative20",
                           "post60": "dual_opt_long"}[horizon], post_latch_s=duration)
-    adapter = Step2Adapter(plan, config)
+    if fusion is None:
+        adapter = Step2Adapter(plan, config)
+    else:
+        from .fusion import FusionAdapter
+        config.update(first_port=None, stagger_s=0., alignment_s=fusion.alignment_s,
+                      approach_s=fusion.approach_s, fusion=asdict(fusion))
+        adapter = FusionAdapter(plan, config, fusion)
     directory = Path(directory)
     result_data = dict(id=budget["id"], input_sha256=identity, case=case, horizon=horizon, plan=plan.as_dict(),
                        effective_config_sha256=digest(config), status="INFRA_INTERRUPTED", physical_pass=False)
+    if fusion is not None:
+        result_data["plan"] = asdict(fusion)
     steps = 0
     integration_s = 0.
     journal_s = 0.
@@ -465,6 +475,15 @@ def evaluate_candidate(plan, case, horizon, budget, directory):
             np.save(times_file, np.array(adapter.decision_times_ns, dtype=np.int64))
         result_data.update(assess_record(run_folder, journals[0].trace, adapter.plant, horizon, steps,
                                          adapter.decision_times_ns))
+        if fusion is not None:
+            trace = journals[0].trace
+            for mode, label in enumerate(("M0", "M1")):
+                if label not in result_data["shape"]:
+                    continue
+                selected = (trace["shape_rank"] >= 0) & (trace["shape_mode"] == mode)
+                for key in ("projected_task_residual_m_s", "projected_weld_twist_si"):
+                    valid = trace[key][selected & np.isfinite(trace[key])]
+                    result_data["shape"][label][key] = None if not len(valid) else float(np.max(valid))
     except Exception as exc:
         import traceback
         result_data.update(error=repr(exc), exception_traceback=traceback.format_exc())
