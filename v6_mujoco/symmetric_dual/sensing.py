@@ -1,5 +1,7 @@
 """Value-only telemetry and a private prediction plant with fourteen joint encoders."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 import mujoco

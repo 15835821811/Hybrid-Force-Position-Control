@@ -1,5 +1,7 @@
 """Ordered bilateral capture, load balancing and fixed-reference inertial control."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from enum import IntEnum
 
