@@ -105,7 +105,15 @@ class FusionApproach(HomeApproachController):
         task = self.twist_scale[:, None] * G
         self.task = task
         self.requested_twist = self.twist_scale * (desired - drift)
-        primary = damped_inverse(G, .001) @ (desired - drift)
+        authority = 1.
+        anchor = np.zeros(14)
+        if self.single_since is not None:
+            # The newly unconstrained velocity components may already be
+            # moving. Start from the measured joint velocity to avoid an
+            # impulsive braking request on the arm bearing the new weld.
+            authority = quintic(float(np.clip((data.time - self.single_since) / .24, 0., 1.)))
+            anchor = (1. - authority) * data.qvel[self.plant.vj]
+        primary = anchor + damped_inverse(G, .001) @ (desired - drift - G @ anchor)
         speed = self.plant.speed
         bounded_primary = np.clip(primary, -speed, speed)
         _, singular, right = np.linalg.svd(task, full_matrices=True)
@@ -127,10 +135,7 @@ class FusionApproach(HomeApproachController):
                                .2 * np.eye(Z.shape[1])))
         targets = np.r_[base_scale * (desired_base_rate - base_drift - Jb @ bounded_primary),
                         shape_scale * (shape_rate - shape_J @ bounded_primary), np.zeros(Z.shape[1])]
-        delta = Z @ np.linalg.lstsq(objective, targets, rcond=None)[0]
-        # Smoothly restore secondary authority after the weld changes the tangent.
-        if self.single_since is not None:
-            delta *= quintic(float(np.clip((data.time - self.single_since) / .04, 0., 1.)))
+        delta = authority * (Z @ np.linalg.lstsq(objective, targets, rcond=None)[0])
         bound = np.where(delta > 0., speed - bounded_primary, speed + bounded_primary)
         usable = np.abs(delta) > 1e-14
         scale = min(1., .25 / max(np.max(abs(delta)), 1e-14))
