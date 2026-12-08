@@ -38,8 +38,8 @@ class FusionApproach(HomeApproachController):
         self.home_base_R = plant.data.xmat[plant.base].reshape(3, 3).copy()
         self.open_ports = np.arange(2)
         self.single_since = None
-        self.relief_start = None
-        self.normal_reference = None
+        self.relief_start = [None, None]
+        self.normal_references = {}
         self.diagnostics = {}
 
     def task_velocity_map(self, data, ports, M):
@@ -62,25 +62,30 @@ class FusionApproach(HomeApproachController):
         return J @ Q, J @ velocity_offset
 
     def desired_velocity(self, data, ports, loads, M):
-        self.normal_reference = None
-        self.open_ports = np.flatnonzero(~data.eq_active[self.plant.welds].astype(bool))
-        if len(self.open_ports) == 1 and self.relief is not None:
-            i = int(self.open_ports[0])
-            if not loads["contacts"][i]:
-                self.relief_start = None
-            elif self.confirmation[i].start is not None:
-                if self.relief_start is None:
-                    self.relief_start = self.confirmation[i].start
-                self.normal_reference = self.preload_relief(data.time, ports[i], loads["normal_N"][i])
+        self.normal_references = {}
+        active = data.eq_active[self.plant.welds].astype(bool)
+        contacts = loads["contacts"]
+        # Both preloaded interfaces can react when the first weld engages.
+        # Relieve each during confirmation, then keep only the open one compliant.
+        if self.relief is not None and (np.all(contacts) or np.any(active)):
+            for i in np.flatnonzero(contacts & ~active):
+                if self.relief_start[i] is None:
+                    self.relief_start[i] = self.confirmation[i].start
+                since = self.relief_start[i]
+                if since is not None:
+                    self.normal_references[i] = self.preload_relief(
+                        data.time, since, ports[i], loads["normal_N"][i])
+        for i in np.flatnonzero(~contacts | active):
+            self.relief_start[i] = None
         return super().desired_velocity(data, ports, loads, M)
 
-    def preload_relief(self, time, port, force):
-        """The Step 2 preload-relief law, applied to the currently open port."""
+    def preload_relief(self, time, since, port, force):
+        """The Step 2 preload-relief law for one unlatched interface."""
         settings = self.relief
         normal = port.target_R[:, 2]
         gap = float(normal @ port.p_error)
         speed = float(normal @ port.relative_twist[:3])
-        authority = quintic(float(np.clip((time - self.relief_start) / settings["ramp_s"], 0., 1.)))
+        authority = quintic(float(np.clip((time - since) / settings["ramp_s"], 0., 1.)))
         guard = settings["low_force_guard_N"]
         ratio = (force - guard) / (settings["full_authority_force_N"] - guard)
         authority *= quintic(float(np.clip(ratio, 0., 1.)))
@@ -90,17 +95,17 @@ class FusionApproach(HomeApproachController):
         return normal, authority, float(np.clip(velocity, -limit, limit))
 
     def joint_velocity(self, data, G, drift, desired):
-        desired = desired.reshape(2, 6)[self.open_ports]
-        if self.normal_reference is not None:
-            normal, authority, velocity = self.normal_reference
-            linear = desired[0, :3]
+        desired = desired.reshape(2, 6).copy()
+        for i, (normal, authority, velocity) in self.normal_references.items():
+            linear = desired[i, :3]
             linear += authority * (velocity - normal @ linear) * normal
+        desired = desired[self.open_ports].ravel()
 
         self.twist_scale = np.tile(TWIST_SCALE, len(self.open_ports))
         task = self.twist_scale[:, None] * G
         self.task = task
-        self.requested_twist = self.twist_scale * (desired.ravel() - drift)
-        primary = damped_inverse(G, .001) @ (desired.ravel() - drift)
+        self.requested_twist = self.twist_scale * (desired - drift)
+        primary = damped_inverse(G, .001) @ (desired - drift)
         speed = self.plant.speed
         bounded_primary = np.clip(primary, -speed, speed)
         _, singular, right = np.linalg.svd(task, full_matrices=True)
