@@ -21,6 +21,8 @@ def main():
     replay.add_argument("id")
     replay.add_argument("--check-frozen", action="store_true")
     replay.add_argument("--attempt", type=int, default=1)
+    replay.add_argument("--phase-audit", action="store_true",
+                        help="Localize independent dynamics residuals by capture phase")
     prefix = commands.add_parser("prefix")
     prefix.add_argument("id")
     prefix.add_argument("reference")
@@ -33,7 +35,7 @@ def main():
             return 2
     elif args.command == "replay":
         result = benchmark.replay(benchmark.OUTPUT, args.id, check_frozen=args.check_frozen,
-                                  attempt=args.attempt)
+                                  attempt=args.attempt, phase_audit=args.phase_audit)
         print(f"{args.id}: replay {result['status']}; {result['steps']} steps", flush=True)
     else:
         result = benchmark.compare_trials(benchmark.OUTPUT, args.id, args.reference)

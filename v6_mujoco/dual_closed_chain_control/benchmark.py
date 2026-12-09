@@ -16,7 +16,7 @@ from v6_mujoco.dual_opt_capture import synchronized
 from v6_mujoco.dual_opt_capture.synchronized import OptimalAdapter, OptimalSettings
 
 from .adapter import PostCaptureAdapter
-from .replay import capture_refusal, packet_schedule
+from .replay import capture_refusal, packet_schedule, phase_dynamics
 from .scenarios import registered_case
 from .tasks import METHODS
 
@@ -158,7 +158,7 @@ def compare_trials(root, trial, reference):
     return evidence
 
 
-def replay(root, trial, *, check_frozen=False, attempt=1):
+def replay(root, trial, *, check_frozen=False, attempt=1, phase_audit=False):
     from tools import symmetric_dual_replay as referee
     from tools.dual_capture_fusion_report import load_trial
 
@@ -200,6 +200,8 @@ def replay(root, trial, *, check_frozen=False, attempt=1):
             if result["stop_status"] == "UNCONFIRMED_ACTUAL_CONTACT":
                 fixed = capture_refusal(adapter.truth_plant(xml), trace, result)
                 dynamics = None
+            elif phase_audit:
+                fixed, dynamics = phase_dynamics(adapter.truth_plant(xml), trace)
             else:
                 fixed, dynamics = referee.fixed_input(xml, config, trace)
         with patch.object(referee, "Policy", adapter.policy_factory), patch.object(
@@ -217,7 +219,8 @@ def replay(root, trial, *, check_frozen=False, attempt=1):
             archived, _, _, reference = load_trial(frozen)
             evidence["frozen_readback"] = dict(
                 archive=archived["id"], **compare_trace(trace, reference, all_samples=True))
-        evidence["status"] = "PASS"
+        evidence["status"] = ("DYNAMICS_TOLERANCE_EXCEEDED"
+                              if phase_audit and dynamics and dynamics["status"] != "PASS" else "PASS")
     except Exception as error:
         evidence["error"] = repr(error)
         raise

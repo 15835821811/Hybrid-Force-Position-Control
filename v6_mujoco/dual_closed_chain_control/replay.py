@@ -90,3 +90,70 @@ def packet_schedule(policy, config, trace):
     return dict(status="PASS", integration_steps=0, decisions=decisions, telemetry_packets=len(times),
                 deliveries=len(stamps), delivery_age_min_max_s=[float(ages.min()), float(ages.max())],
                 maximum_command_difference_nm=command_error, physical_truth_fields_supplied=False)
+
+
+def phase_dynamics(plant, trace):
+    """Reintegrate one complete input and localize generalized-force error by phase."""
+    from tools.symmetric_dual_replay import independently_sum_momentum
+    from v6_mujoco.dual_chain.dynamics import mass_matrix
+    from v6_mujoco.mission_audit.physics import constraint_jacobian
+
+    model, data = plant.model, plant.data
+    judge = Truth(plant)
+    mujoco.mj_forward(model, data)
+    initial = judge.observe(data)
+    steps = trace["command_executed"]
+    events, stages = [], {}
+    max_q, max_v, max_a = 0., 0., 0.
+    if not np.all(steps[:-1]) or steps[-1]:
+        raise ValueError("Expected a contiguous fixed-input run with a terminal state")
+    for i, t in enumerate(trace["time_s"]):
+        mujoco.mj_forward(model, data)
+        np.testing.assert_allclose(t, data.time, rtol=0., atol=1.e-10)
+        max_q = max(max_q, float(np.max(abs(data.qpos-trace["qpos"][i]))))
+        max_v = max(max_v, float(np.max(abs(data.qvel-trace["qvel"][i]))))
+        max_a = max(max_a, float(np.max(abs(data.qacc[plant.vj]-trace["qacc_left_rad_s2"][i]))))
+        latch = int(trace["latch_applied"][i])
+        if latch >= 0:
+            plant.latch(latch)
+            events.append(dict(port=latch,time_s=float(t)))
+        if trace["second_forward"][i]:
+            data.ctrl[:] = trace["ctrl_nm"][i]
+            mujoco.mj_forward(model, data)
+        np.testing.assert_array_equal(data.eq_active, trace["eq_active"][i])
+        max_a = max(max_a, float(np.max(abs(data.qacc[plant.vj]-trace["joint_ddq_rad_s2"][i]))))
+        ports = interfaces(plant, data)
+        load = port_loads(plant, data, ports)
+        np.testing.assert_allclose(load["wrench_local"], trace["load_local"][i], rtol=0., atol=1.e-8)
+        linear, angular, _, _ = independently_sum_momentum(model, data, judge.bodies)
+        current = dict(P_W=linear, H_C_W=angular)
+        if engine.safety(judge, data, ports, load, plant.clearance(data), judge.gaps(data, ports), current, initial):
+            raise ValueError(f"Physical safety disagreed at {t}")
+        count = int(data.eq_active[plant.welds].sum())
+        phase = ("capture_contact" if data.ncon else "precontact") if count == 0 else (
+            "single_weld" if count == 1 else "dual_weld")
+        stage = stages.setdefault(phase, dict(samples=0, maximum_generalized_force_residual=0.,
+                                              maximum_regularized_weld_residual=0., violations=0))
+        rows = constraint_jacobian(model, data)
+        generalized = mass_matrix(model, data) @ data.qacc - data.qfrc_smooth - rows.T@data.efc_force
+        value = float(np.max(abs(generalized)))
+        stage["samples"] += 1
+        stage["violations"] += int(value >= 1.e-7)
+        if value >= stage["maximum_generalized_force_residual"]:
+            stage.update(maximum_generalized_force_residual=value, time_s=float(t), sample=i,
+                         active_constraints=data.nefc, contact_count=data.ncon,
+                         solver_niter=data.solver_niter.copy())
+        equality = data.efc_type == int(mujoco.mjtConstraint.mjCNSTR_EQUALITY)
+        residual = rows[equality] @ data.qacc + data.efc_R[equality]*data.efc_force[equality]-data.efc_aref[equality]
+        stage["maximum_regularized_weld_residual"] = max(stage["maximum_regularized_weld_residual"],
+                                                        float(np.max(abs(residual), initial=0.)))
+        if steps[i]:
+            plant.step(trace["ctrl_nm"][i])
+    if len(events) != 2 or max_q > 1.e-10 or max_v > 1.e-9 or max_a > 1.e-7:
+        raise ValueError("Independent fixed-input replay error exceeds the original tolerance")
+    fixed = dict(status="PASS", integration_steps=int(steps.sum()), maximum_qpos_error=max_q,
+                 maximum_qvel_error=max_v, maximum_joint_acceleration_error=max_a, events=events)
+    passed = all(item["violations"] == 0 for item in stages.values())
+    dynamics = dict(status="PASS" if passed else "FAIL", generalized_force_tolerance=1.e-7,
+                    evidence_by_phase=stages)
+    return fixed, dynamics
