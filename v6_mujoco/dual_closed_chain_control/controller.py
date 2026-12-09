@@ -16,8 +16,15 @@ from .safety import check_next_clearance, predict
 from .tasks import ENERGY_RATE_PER_S, PRELOAD_DECAY_S, SOLVER_TIMEOUT_S, tracking_tasks
 
 
+STATUS_CODES = {name: i for i, name in enumerate(
+    ("INACTIVE", "OPTIMAL", "COMMON", "PREVIOUS", "EMERGENCY_COMMON", "STOP"))}
+REASON_CODES = {name: i for i, name in enumerate(
+    ("", "EMPTY_TORQUE_BOX", "QP_UNCERTIFIED", "SOLVER_TIMEOUT", "FINAL_SAFETY_CHECK",
+     "RESPONSE_OR_STATE_REJECTED", "MEASUREMENT_OR_MARGIN_REJECTED"))}
+
+
 def record_defaults():
-    return dict(cc_active=False, cc_status="INACTIVE", cc_reason="", cc_solve_ns=0,
+    return dict(cc_active=False, cc_status=0, cc_reason=0, cc_solve_ns=0,
                 cc_controller_ns=0, cc_iterations=0, cc_rate_waived=False, cc_slew_Nm=0.,
                 cc_normalized_condition=np.nan, cc_peak_rho=np.nan, cc_energy_J=np.nan,
                 cc_geom_power_W=np.nan, cc_relative_power_W=np.nan, cc_energy_bound_W=np.nan,
@@ -42,10 +49,10 @@ class ClosedChainController:
         self.record["cc_active"] = True
         try:
             return self._command(plant, data, ports, loads, mass, common, hold_position)
-        except (ValueError, FloatingPointError, np.linalg.LinAlgError) as exc:
+        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             # Without a trustworthy response there is no certificate for any
             # candidate. Returning None stops the frozen runner before mj_step.
-            self.record.update(cc_status="STOP", cc_reason=str(exc)[:100])
+            self.record.update(cc_status=STATUS_CODES["STOP"], cc_reason=REASON_CODES["RESPONSE_OR_STATE_REJECTED"])
             return None
         finally:
             self.record["cc_controller_ns"] = perf_counter_ns() - start
@@ -54,8 +61,12 @@ class ClosedChainController:
         response = soft_weld_response(plant, data, mass, ports)
         observed = loads["wrench_W"].reshape(12)
         jacobian, drift = ideal_kinematics(plant, data, ports)
-        safe = predict(plant, data, ports, observed, response, jacobian, drift,
-                       self.settings.torque_slew_Nm_s)
+        try:
+            safe = predict(plant, data, ports, observed, response, jacobian, drift,
+                           self.settings.torque_slew_Nm_s)
+        except ValueError:
+            self.record.update(cc_status=STATUS_CODES["STOP"], cc_reason=REASON_CODES["MEASUREMENT_OR_MARGIN_REJECTED"])
+            return None
         model = plant.model
         if self.scratch is None:
             self.scratch = mujoco.MjData(model)
@@ -107,12 +118,12 @@ class ClosedChainController:
                 status, delta, rate_waived = "EMERGENCY_COMMON", common - response.origin, True
 
         if delta is None:
-            self.record.update(cc_status="STOP", cc_reason=reason)
+            self.record.update(cc_status=STATUS_CODES["STOP"], cc_reason=REASON_CODES[reason])
             return None
         power = float(offset + slope @ delta)
         load = safe.load_offsets + safe.load_maps @ delta
         peak = max(np.max(load_utilization(row)) for row in load)
-        self.record.update(cc_status=status, cc_reason="" if status == "OPTIMAL" else reason,
+        self.record.update(cc_status=STATUS_CODES[status], cc_reason=0 if status == "OPTIMAL" else REASON_CODES[reason],
                            cc_rate_waived=rate_waived, cc_slew_Nm=float(np.max(abs(delta))),
                            cc_peak_rho=float(peak), cc_relative_power_W=power,
                            cc_energy_slack_W=max(0., power - bound) if self.modes.energy else np.nan,
