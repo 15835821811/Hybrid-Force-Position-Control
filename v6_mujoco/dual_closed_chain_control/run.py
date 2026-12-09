@@ -1,9 +1,8 @@
-"""Run a registered closed-chain control trial or replay it independently."""
+"""Run and verify the closed-chain research trials from the frozen initial state."""
 
 import argparse
 import os
 
-# Match the frozen numerical runtime before importing any numerical library.
 for variable in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS"):
     os.environ[variable] = "1"
 
@@ -15,13 +14,16 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     trial = commands.add_parser("trial")
     trial.add_argument("id")
-    trial.add_argument("--method", choices=tuple(benchmark.FROZEN_RUNS), required=True)
+    trial.add_argument("--method", choices=benchmark.METHOD_NAMES, required=True)
     trial.add_argument("--case", default="nominal")
     trial.add_argument("--horizon", choices=("short", "post20", "post60"), default="post20")
     replay = commands.add_parser("replay")
     replay.add_argument("id")
     replay.add_argument("--check-frozen", action="store_true")
     replay.add_argument("--attempt", type=int, default=1)
+    prefix = commands.add_parser("prefix")
+    prefix.add_argument("id")
+    prefix.add_argument("reference")
     args = parser.parse_args()
     if args.command == "trial":
         result = benchmark.evaluate(benchmark.OUTPUT, args.id, args.method, args.case, args.horizon)
@@ -29,10 +31,13 @@ def main():
         if result.get("error"):
             print(result["error"], flush=True)
             return 2
-    else:
+    elif args.command == "replay":
         result = benchmark.replay(benchmark.OUTPUT, args.id, check_frozen=args.check_frozen,
                                   attempt=args.attempt)
         print(f"{args.id}: replay {result['status']}; {result['steps']} steps", flush=True)
+    else:
+        result = benchmark.compare_trials(benchmark.OUTPUT, args.id, args.reference)
+        print(f"{args.id}: {result['compared_samples']} matching samples", flush=True)
     return 0
 
 

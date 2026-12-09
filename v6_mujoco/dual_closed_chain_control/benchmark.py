@@ -4,7 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 import subprocess
 from time import sleep
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from unittest.mock import patch
 
 import numpy as np
@@ -12,13 +12,18 @@ import numpy as np
 from v6_mujoco.dual_opt_capture import evaluate as physical
 from v6_mujoco.dual_opt_capture.plan import Plan
 from v6_mujoco.dual_opt_capture.run import own_file
+from v6_mujoco.dual_opt_capture import synchronized
 from v6_mujoco.dual_opt_capture.synchronized import OptimalAdapter, OptimalSettings
+
+from .adapter import PostCaptureAdapter
+from .tasks import METHODS
 
 
 BASE = "7654797f5dd051eaade6d20aebb86966914d801e"
 ARCHIVE = physical.PROJECT_ROOT / "output/dual_opt_capture/optimal_sync_detumbling"
 OUTPUT = physical.PROJECT_ROOT / "output/dual_closed_chain_control"
 FROZEN_RUNS = {"D0": "shape_full_1-f5ee898d3e", "D1": "coordinated_1-a7b3651180"}
+METHOD_NAMES = (*FROZEN_RUNS, *METHODS)
 STEP_CAP = 1_000_000
 PREFIX_FIELDS = (
     "time_s", "qpos", "qvel", "ctrl_nm", "proposed_ctrl_nm", "actuator_torque_nm",
@@ -31,6 +36,12 @@ PREFIX_FIELDS = (
 def frozen_settings(method):
     settings = OptimalSettings(**physical.load_json(ARCHIVE / "selected_plan.json")["controller"])
     return replace(settings, detumble=method == "D1")
+
+
+def adapter_for(config, settings, method):
+    if method in FROZEN_RUNS:
+        return OptimalAdapter(Plan(), config, settings)
+    return PostCaptureAdapter(Plan(), config, settings, METHODS[method])
 
 
 def commit():
@@ -102,9 +113,14 @@ def evaluate(root, trial, method, case, horizon):
     directory.mkdir(parents=True, exist_ok=False)
     physical.write_atomic(directory / "registration.json", dict(
         trial=trial, frozen_commit=BASE, timeout_s=time_limit_s, **identity))
-    result = physical.evaluate_candidate(
-        Plan(), case, horizon, dict(id=trial, max_steps=steps, timeout_s=time_limit_s),
-        directory, fusion=settings)
+    factory = nullcontext()
+    if method in METHODS:
+        factory = patch.object(synchronized, "OptimalAdapter",
+                               lambda _plan, config, cfg: adapter_for(config, cfg, method))
+    with factory:
+        result = physical.evaluate_candidate(
+            Plan(), case, horizon, dict(id=trial, max_steps=steps, timeout_s=time_limit_s),
+            directory, fusion=settings)
     settle(root, trial, result["steps"], result["status"])
     return result
 
@@ -122,6 +138,23 @@ def compare_trace(candidate, reference, *, all_samples=False):
     return dict(status="PASS", compared_samples=int(stop), latch_rows=c.tolist(), fields=PREFIX_FIELDS)
 
 
+def compare_trials(root, trial, reference):
+    from tools.dual_capture_fusion_report import load_trial
+
+    directory, reference_dir = (trial_directory(root, name) for name in (trial, reference))
+    candidate, _, _, trace = load_trial(directory / "result.json")
+    other, _, _, baseline = load_trial(reference_dir / "result.json")
+    if candidate["case"] != other["case"]:
+        raise ValueError("Pair the same registered truth and measurement case")
+    complete = np.count_nonzero(trace["latch_applied"] >= 0) == 2
+    all_samples = not complete and np.count_nonzero(baseline["latch_applied"] >= 0) < 2
+    evidence = compare_trace(trace, baseline, all_samples=all_samples)
+    evidence.update(reference=reference, candidate_sha256=candidate["raw_index_sha256"],
+                    reference_sha256=other["raw_index_sha256"], both_locked=complete)
+    physical.write_atomic(directory / "paired_prefix.json", evidence)
+    return evidence
+
+
 def replay(root, trial, *, check_frozen=False, attempt=1):
     from tools import symmetric_dual_replay as referee
     from tools.dual_capture_fusion_report import load_trial
@@ -130,7 +163,7 @@ def replay(root, trial, *, check_frozen=False, attempt=1):
     registration = physical.load_json(directory / "registration.json")
     method = registration["method"]
     result, folder, config, trace = load_trial(directory / "result.json")
-    adapter = OptimalAdapter(Plan(), config, OptimalSettings(**result["plan"]))
+    adapter = adapter_for(config, OptimalSettings(**result["plan"]), method)
     if attempt < 1:
         raise ValueError("Replay attempt must be positive")
     suffix = "" if attempt == 1 else f"_{attempt:02d}"
