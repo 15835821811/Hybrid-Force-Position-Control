@@ -23,3 +23,11 @@ $capturePython = 'E:\桌面\dual-arm-joint-optimal-capture\.venv\Scripts\python.
 ```
 
 P1–P4 正式仿真另行预登记。任何探索性集成诊断独立记账。
+
+## R02 独立规划接口等价回归
+
+在名义公开感知种子 61813、冻结 P0 协同消旋策略及同一参考上，运行规划接口的一条完整轨迹。时序与路径变量采用冻结参考，臂形终端偏移为 (0, −0.05) rad。预约 13,000 个积分步和 720 s 墙钟，沿用 6 s 双锁截止、原安全终止和 20 s 保持。参照 R01，要求触锁和确认记录完全一致，要求全程位置、广义速度与电机命令的逐样本最大差小于 1e-10 SI，结果与原始轨迹放在独立目录。
+
+```powershell
+& $capturePython -m v6_mujoco.dual_capture_planning.run equivalence
+```

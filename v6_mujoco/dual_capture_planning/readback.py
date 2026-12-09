@@ -16,7 +16,10 @@ def load_run(directory):
     config = physical.load_json(folder / "config.json")
     model = folder / "model.xml"
     index = folder / "raw/index.json"
-    if physical.sha(index) != result["raw_index_sha256"] or physical.sha(model) != config["model_id"]:
+    effective = folder / "effective_model.xml"
+    actual_model = effective if effective.is_file() else model
+    if (physical.sha(index) != result["raw_index_sha256"] or physical.sha(model) != physical.MODEL_SHA
+            or physical.sha(actual_model) != config["model_id"]):
         raise ValueError("Physical journal index or scene checksum mismatch")
     return result, config, model.read_bytes().decode("utf-8"), physical.read(index.parent)
 
