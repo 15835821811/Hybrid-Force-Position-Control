@@ -4,7 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 import subprocess
 from time import sleep
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import numpy as np
@@ -16,6 +16,7 @@ from v6_mujoco.dual_opt_capture import synchronized
 from v6_mujoco.dual_opt_capture.synchronized import OptimalAdapter, OptimalSettings
 
 from .adapter import PostCaptureAdapter
+from .scenarios import registered_case
 from .tasks import METHODS
 
 
@@ -38,10 +39,12 @@ def frozen_settings(method):
     return replace(settings, detumble=method == "D1")
 
 
-def adapter_for(config, settings, method):
+def adapter_for(config, settings, method, *, paired=True):
+    if paired:
+        return PostCaptureAdapter(Plan(), config, settings, METHODS.get(method))
     if method in FROZEN_RUNS:
         return OptimalAdapter(Plan(), config, settings)
-    return PostCaptureAdapter(Plan(), config, settings, METHODS[method])
+    raise ValueError("Use the registered Git checkpoint to replay a development controller")
 
 
 def commit():
@@ -105,7 +108,7 @@ def trial_directory(root, trial):
 def evaluate(root, trial, method, case, horizon):
     directory = trial_directory(root, trial)
     settings = frozen_settings(method)
-    identity = dict(method=method, case=case, horizon=horizon, git_commit=commit(),
+    identity = dict(method=method, case=case, horizon=horizon, git_commit=commit(), paired_adapter=True,
                     code_sha256=physical.code_identity(), environment=physical.environment())
     steps = physical.HORIZONS[horizon][1]
     time_limit_s = {"short": 360., "post20": 900., "post60": 1800.}[horizon]
@@ -113,11 +116,10 @@ def evaluate(root, trial, method, case, horizon):
     directory.mkdir(parents=True, exist_ok=False)
     physical.write_atomic(directory / "registration.json", dict(
         trial=trial, frozen_commit=BASE, timeout_s=time_limit_s, **identity))
-    factory = nullcontext()
-    if method in METHODS:
-        factory = patch.object(synchronized, "OptimalAdapter",
-                               lambda _plan, config, cfg: adapter_for(config, cfg, method))
-    with factory:
+    def factory(_plan, config, cfg):
+        return adapter_for(config, cfg, method)
+
+    with patch.object(synchronized, "OptimalAdapter", factory), patch.object(physical, "case_config", registered_case):
         result = physical.evaluate_candidate(
             Plan(), case, horizon, dict(id=trial, max_steps=steps, timeout_s=time_limit_s),
             directory, fusion=settings)
@@ -163,7 +165,8 @@ def replay(root, trial, *, check_frozen=False, attempt=1):
     registration = physical.load_json(directory / "registration.json")
     method = registration["method"]
     result, folder, config, trace = load_trial(directory / "result.json")
-    adapter = adapter_for(config, OptimalSettings(**result["plan"]), method)
+    adapter = adapter_for(config, OptimalSettings(**result["plan"]), method,
+                          paired=registration.get("paired_adapter", False))
     if attempt < 1:
         raise ValueError("Replay attempt must be positive")
     suffix = "" if attempt == 1 else f"_{attempt:02d}"

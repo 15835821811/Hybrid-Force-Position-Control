@@ -12,6 +12,7 @@ class Tasks:
     internal: bool = False
     base_and_posture: bool = False
     energy: bool = False
+    stride: int = 1
 
 
 METHODS = {
@@ -21,6 +22,7 @@ METHODS = {
     "D5": Tasks(internal=True, base_and_posture=True, energy=True),
     "D5_no_internal": Tasks(base_and_posture=True, energy=True),
     "D5_no_base": Tasks(internal=True, energy=True),
+    "D5_4ms": Tasks(internal=True, base_and_posture=True, energy=True, stride=2),
     "D5_no_energy": Tasks(internal=True, base_and_posture=True),
 }
 

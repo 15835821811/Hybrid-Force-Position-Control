@@ -17,15 +17,15 @@ from .tasks import ENERGY_RATE_PER_S, PRELOAD_DECAY_S, SOLVER_TIMEOUT_S, trackin
 
 
 STATUS_CODES = {name: i for i, name in enumerate(
-    ("INACTIVE", "OPTIMAL", "COMMON", "PREVIOUS", "EMERGENCY_COMMON", "STOP"))}
+    ("INACTIVE", "OPTIMAL", "COMMON", "PREVIOUS", "EMERGENCY_COMMON", "STOP", "ZERO_ORDER_HOLD"))}
 REASON_CODES = {name: i for i, name in enumerate(
     ("", "EMPTY_TORQUE_BOX", "QP_UNCERTIFIED", "SOLVER_TIMEOUT", "FINAL_SAFETY_CHECK",
-     "RESPONSE_OR_STATE_REJECTED", "MEASUREMENT_OR_MARGIN_REJECTED"))}
+     "RESPONSE_OR_STATE_REJECTED", "MEASUREMENT_OR_MARGIN_REJECTED", "HOLD_UNCERTIFIED"))}
 
 
 def record_defaults():
     return dict(cc_active=False, cc_status=0, cc_reason=0, cc_solve_ns=0,
-                cc_controller_ns=0, cc_iterations=0, cc_rate_waived=False, cc_slew_Nm=0.,
+                cc_controller_ns=0, cc_solve_requested=False, cc_iterations=0, cc_rate_waived=False, cc_slew_Nm=0.,
                 cc_normalized_condition=np.nan, cc_peak_rho=np.nan, cc_energy_J=np.nan,
                 cc_geom_power_W=np.nan, cc_relative_power_W=np.nan, cc_energy_bound_W=np.nan,
                 cc_energy_slack_W=np.nan, cc_int_reference_W=np.zeros(12),
@@ -85,8 +85,7 @@ class ClosedChainController:
         if self.preload is None:
             self.preload = carried_preload(positions, observed.reshape(2, 6), self.settings.preload_N)
         reference = preload_wrench(positions, self.preload * np.exp(-(data.time - self.start) / PRELOAD_DECAY_S))
-        task, target = tracking_tasks(plant, data, response, self.modes, object_error, base_error,
-                                      grasp, observed, reference, hold_position)
+
         offset, slope = relative_power(plant, data, motion, response)
         bound = -ENERGY_RATE_PER_S * motion.energy
         self.record.update(cc_normalized_condition=response.condition, cc_energy_J=motion.energy,
@@ -94,21 +93,31 @@ class ClosedChainController:
                            cc_int_reference_W=reference if self.modes.internal else np.zeros(12),
                            cc_object_error_W=object_error.error, cc_base_error_W=base_error.error)
 
-        then = perf_counter_ns()
-        energy = (offset, slope, bound) if self.modes.energy else None
-        result, reason = solve(task, target, safe, energy, SOLVER_TIMEOUT_S)
-        self.record["cc_solve_ns"] = perf_counter_ns() - then
         status, delta = "OPTIMAL", None
+        reason = ""
         rate_waived = False
-        if result is not None:
-            if certified(result.delta):
-                delta = result.delta
-                self.record.update(cc_iterations=result.iterations)
+        previous = np.zeros(model.nu)
+        tick = round((data.time - self.start) / model.opt.timestep)
+        if tick % self.modes.stride:
+            if certified(previous):
+                status, delta = "ZERO_ORDER_HOLD", previous
             else:
-                reason = "FINAL_SAFETY_CHECK"
+                reason = "HOLD_UNCERTIFIED"
+        else:
+            task, target = tracking_tasks(plant, data, response, self.modes, object_error, base_error,
+                                          grasp, observed, reference, hold_position)
+            then = perf_counter_ns()
+            energy = (offset, slope, bound) if self.modes.energy else None
+            result, reason = solve(task, target, safe, energy, SOLVER_TIMEOUT_S)
+            self.record.update(cc_solve_ns=perf_counter_ns() - then, cc_solve_requested=True)
+            if result is not None:
+                if certified(result.delta):
+                    delta = result.delta
+                    self.record.update(cc_iterations=result.iterations)
+                else:
+                    reason = "FINAL_SAFETY_CHECK"
 
         if delta is None:
-            previous = np.zeros(plant.model.nu)
             fallback = () if common is None else (("COMMON", common - response.origin),)
             for name, candidate in (*fallback, ("PREVIOUS", previous)):
                 if certified(candidate):
@@ -123,7 +132,7 @@ class ClosedChainController:
         power = float(offset + slope @ delta)
         load = safe.load_offsets + safe.load_maps @ delta
         peak = max(np.max(load_utilization(row)) for row in load)
-        self.record.update(cc_status=STATUS_CODES[status], cc_reason=0 if status == "OPTIMAL" else REASON_CODES[reason],
+        self.record.update(cc_status=STATUS_CODES[status], cc_reason=0 if status in ("OPTIMAL", "ZERO_ORDER_HOLD") else REASON_CODES[reason],
                            cc_rate_waived=rate_waived, cc_slew_Nm=float(np.max(abs(delta))),
                            cc_peak_rho=float(peak), cc_relative_power_W=power,
                            cc_energy_slack_W=max(0., power - bound) if self.modes.energy else np.nan,
