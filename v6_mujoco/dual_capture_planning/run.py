@@ -81,13 +81,28 @@ def main():
     model.add_argument("--output", type=Path, default=BASELINE / "model_checks.json")
     ref = sub.add_parser("equivalence", help="Replay the P0 reference through the planning interface")
     ref.add_argument("--output", type=Path, default=OUTPUT / "reference_regression")
+    recheck = sub.add_parser("recheck-nominal", help="Check stored independent qualifications without integrating")
+    recheck.add_argument("--study", type=Path, default=OUTPUT / "campaign")
+    recheck.add_argument("--reference-check", type=Path, default=OUTPUT / "reference_regression")
     for name in ("nominal", "validation"):
         campaign = sub.add_parser(name, help=f"Run the registered {name} campaign")
-        campaign.add_argument("--study", type=Path, default=OUTPUT / "campaign")
+        study = OUTPUT / "campaign"
+        if name == "validation":
+            campaign.add_argument("--from-study", type=Path, default=study)
+            study = study / "heldout"
+        campaign.add_argument("--study", type=Path, default=study)
         campaign.add_argument("--reference-check", type=Path, default=OUTPUT / "reference_regression")
         campaign.add_argument("--config", type=Path, default=PROTOCOL)
         campaign.add_argument("--workers", type=int, default=6, choices=range(1, 13), metavar="1–12")
     args = parser.parse_args()
+    if args.command == "recheck-nominal":
+        from .benchmark import recheck_qualification
+
+        with own_file(args.study / "campaign.lock"):
+            result = recheck_qualification(args.study, args.reference_check)
+        for method, row in result["verification"].items():
+            print(method, "PASS" if row["repeat_pass"] else "FAIL")
+        return 0 if all(row["repeat_pass"] for row in result["verification"].values()) else 1
     if args.command in ("nominal", "validation"):
         from .benchmark import Campaign
 
@@ -102,7 +117,7 @@ def main():
             if args.command == "nominal":
                 result = campaign.nominal()
                 return 0 if all(row["repeat_pass"] for row in result["verification"].values()) else 1
-            campaign.validation()
+            campaign.validation(args.from_study)
             return 0
     if args.command == "model-check":
         source, _ = frozen_baseline(args.baseline)

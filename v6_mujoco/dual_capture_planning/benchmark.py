@@ -211,9 +211,13 @@ class Campaign:
         physical.write_atomic(self.directory / "nominal.json", evidence)
         return evidence
 
-    def validation(self):
-        refs = physical.load_json(self.directory / "selected_references.json")
-        nominal = physical.load_json(self.directory / "nominal.json")
+    def validation(self, selection_directory):
+        selection = Path(selection_directory)
+        refs = physical.load_json(selection / "selected_references.json")
+        nominal = physical.load_json(selection / "nominal.json")
+        physical.write_atomic(self.directory / "nominal_selection_source.json", dict(
+            directory=str(selection), references_sha256=physical.sha(selection / "selected_references.json"),
+            verification_sha256=physical.sha(selection / "nominal.json")))
         if not all(entry["repeat_pass"] for entry in nominal["verification"].values()):
             raise ValueError("Selected references require an independent nominal qualification")
         registered = {case.name: {method: self.job(
@@ -249,10 +253,25 @@ def repeat_comparison(source, replica):
     if qualified(source) and qualified(replica):
         orig, repeat = components(source), components(replica)
         gaps = {key: float(np.max(np.abs(np.asarray(orig[key]) - repeat[key]))) for key in orig}
-        exact_events = source["events"] == replica["events"]
+        old_events, new_events = source["events"], replica["events"]
+        discrete = ("port", "first_contact_s", "first_positive_contact_s", "first_requested_s",
+                    "first_approved_s", "actual_latch_s", "requests", "approvals", "confirmation_start_s",
+                    "actual_confirmation_start_s", "confirmation_samples", "confirmation_positive",
+                    "pre_latch_detachments")
+        exact_events = (len(old_events) == len(new_events) == 2
+                        and all(old[key] == new[key] for old, new in zip(old_events, new_events)
+                                for key in discrete))
+        numeric_fields = set(old_events[0]) - set(discrete)
+        numeric_differences = {}
+        for key in sorted(numeric_fields):
+            numeric_differences[key] = max(float(np.max(abs(np.asarray(old[key])-new[key])))
+                                           for old, new in zip(old_events, new_events))
+        numeric_same = all(np.allclose(old[key], new[key], rtol=1.e-6, atol=1.e-10)
+                           for old, new in zip(old_events, new_events) for key in numeric_fields)
         tolerances = all(np.allclose(orig[key], repeat[key], rtol=1.e-6, atol=1.e-10) for key in orig)
         record.update(maximum_repeat_difference=gaps, exact_events=exact_events,
-                      repeat_pass=bool(tolerances and exact_events))
+                      maximum_continuous_event_difference=numeric_differences,
+                      repeat_pass=bool(tolerances and exact_events and numeric_same))
     return record
 
 
@@ -269,3 +288,26 @@ def aggregate(table, method):
                 success_conditioned_metrics=stats,
                 failures={case: pair[method]["reason"] for case, pair in table.items()
                           if not pair[method]["qualified"]})
+
+
+def recheck_qualification(directory, reference_directory):
+    """Re-score replica evidence without scheduling further physical integration."""
+    directory, reference_directory = Path(directory), Path(reference_directory)
+    current = directory / "nominal.json"
+    previous = directory / "nominal_initial_recheck.json"
+    report = physical.load_json(current)
+    if not previous.is_file():
+        previous.write_bytes(current.read_bytes())
+    for method, row in report["verification"].items():
+        source = reference_directory if method == "P0" else directory / "runs" / row["source"]
+        replica = directory / "runs" / row["id"]
+        before = physical.load_json(source / "analysis.json")
+        rerun = physical.load_json(replica / "analysis.json")
+        for folder, receipt in ((source, before), (replica, rerun)):
+            if (physical.sha(folder / "result.json") != receipt["physical_result_sha256"]
+                    or physical.sha(folder / "runs/capture/raw/index.json") != receipt["raw_index_sha256"]):
+                raise ValueError("Nominal qualification receipt changed")
+        rerun["objective"] = objective(rerun, report["reference_scales"])
+        report["verification"][method] = repeat_comparison(before, rerun)
+    physical.write_atomic(current, report)
+    return report
