@@ -35,6 +35,7 @@ $capturePython = 'E:\桌面\dual-arm-joint-optimal-capture\.venv\Scripts\python.
 
 ```powershell
 & $capturePython -m tools.dual_capture_planning_replay
+& $capturePython -m tools.dual_capture_planning_certification
 & $capturePython -m tools.dual_capture_planning_lock_assay
 & $capturePython -m tools.dual_capture_planning_figures
 & $capturePython -m tools.dual_capture_planning_analysis

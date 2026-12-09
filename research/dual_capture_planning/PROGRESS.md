@@ -9,11 +9,11 @@
 
 | 要素 | 来源与验证 |
 | --- | --- |
-| 500 kg 基座、20 kg 目标、0.08 rad/s、2 ms RK4 | `configs/dual_opt_capture/scene_contract.json`；冻结 scene 和 layout 摘要与安装环境约束通过 12 项原测试。 |
-| 自由漂浮、活动焊消元、臂形 | `dual_chain/dynamics.py`、`dual_opt_capture/fusion.py`、`plan.py`；原仿射广义雅可比、几何臂形参考和关节运动门。 |
-| 连续入触、测量和协同消旋 | `dual_opt_capture/synchronized.py`、`detumbling.py`；纯参考曲线、导纳状态和双锁力矩分配区分记录。 |
-| 资格门与动力学证据 | `symmetric_dual/engine.py`、`symmetric_dual/evaluate.py`、`dual_chain/engine.py`；捕获 6 s、40 ms 确认、原载荷、力矩、碰撞和保持窗。 |
-| 原搜索、报告和独立重放 | `dual_opt_capture/optimal_run.py`、`optimal_evidence.py`、`tools/symmetric_dual_replay.py`；R01 通过 32 项比对并复现 10 ms 失败。 |
+| 500 kg 基座、20 kg 目标、0.08 rad/s、2 ms RK4 | `configs/dual_opt_capture/scene_contract.json`。冻结 scene 和 layout 摘要与安装环境约束通过 12 项原测试。 |
+| 自由漂浮、活动焊消元、臂形 | `dual_chain/dynamics.py`、`dual_opt_capture/fusion.py`、`plan.py`。原仿射广义雅可比、几何臂形参考和关节运动门。 |
+| 连续入触、测量和协同消旋 | `dual_opt_capture/synchronized.py`、`detumbling.py`。纯参考曲线、导纳状态和双锁力矩分配区分记录。 |
+| 资格门与动力学证据 | `symmetric_dual/engine.py`、`symmetric_dual/evaluate.py`、`dual_chain/engine.py`。捕获 6 s、40 ms 确认、原载荷、力矩、碰撞和保持窗。 |
+| 原搜索、报告和独立重放 | `dual_opt_capture/optimal_run.py`、`optimal_evidence.py`、`tools/symmetric_dual_replay.py`。R01 通过 32 项比对并复现 10 ms 失败。 |
 
 下一阶段以 R01 名义原始快照验证统一运动学、冲击及刚体共旋投影。快照只在从未积分的独立分析实例中前向重算。
 
@@ -39,4 +39,18 @@ P0–P4 的代表解、实际指标和经验前沿已登记。P1/P2、P3/P4 各�
 
 ## 阶段 6 完成
 
-R04 与 R04-B 的所有登记批次已结算。验证主组 57 条独立轨迹，压力边界组 24 条。依据原始资格复核捕获、保持与硬门；汇总按资格码保留完成积分后仍未通过保持的样本。SLSQP 内部迭代出现原控制器的边界裁切提示，实际资格按同一仿真和力矩／加速度门读取。结果和失败机制详见 RESULTS.md。
+R04 与 R04-B 的所有登记批次已结算。验证主组 57 条独立轨迹，压力边界组 24 条。依据原始资格复核捕获、保持与硬门。汇总按资格码保留完成积分后仍未通过保持的样本。SLSQP 内部迭代出现原控制器的边界裁切提示，实际资格按同一仿真和力矩／加速度门读取。结果和失败机制详见 RESULTS.md。
+
+## 阶段 7 完成
+
+R05 完成 20 条独立重放和两条定位复查，物理资格合格的 18 条参考中 12 条通过原完整重放判据。对 102 条轨迹的 2,176 个块执行了索引与数据校验。P1–P4 共同认证参考的独立状态、加速度与控制包逐样本一致。原 P4 的残差失格、三条联合场景失效及全部压力记录均已保留。研究报告、五组 PDF/PNG 图、实验汇总和资格矩阵已交付。
+
+| 任务验收条件 | 对应证据 |
+| --- | --- |
+| 冻结基线复现 | R01 的 32 项核对、原锁后保持与压力失败重现 |
+| 独立模型、算法及入口 | THEORETICAL_FORMULATION.md、独立模块、批次配置 |
+| 冻结控制律和物理场景 | 研究分支从 7654797f 建立，原代码与名义模型的 Git 内容校验 |
+| 名义安全、双锁、20 s 保持 | 认证参考与独立复核轨迹，原裁判及重放收据 |
+| 自由漂浮和真实锁紧 | 原 26 维物理场景，无外部作用检查，逐样本确认与切换 |
+| 数值与原始证据闭合 | 状态、广义受力、公开包、原始块校验和守恒证据 |
+| 实验及所有失败可追溯 | R01–R05-D 批清单、账本、有效配置、代码提交与原始 SHA-256 |

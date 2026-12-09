@@ -76,10 +76,14 @@ def diagnose(source, destination):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study", type=Path, default=OUTPUT / "campaign")
+    parser.add_argument("--source", action="append", help="Run ID from the study, at most twice")
+    parser.add_argument("--output", type=Path, help="Fresh diagnostic output directory")
     options = parser.parse_args()
     study = options.study
-    sources = ("verify-nominal-d5be45b91fb6", "nominal-nominal-27c4e865a2b5")
-    target = study / "replay_diagnostics"
+    sources = options.source or ["verify-nominal-d5be45b91fb6", "nominal-nominal-27c4e865a2b5"]
+    if not 1 <= len(sources) <= 2 or len(set(sources)) != len(sources):
+        parser.error("Choose one or two distinct sources")
+    target = options.output or study / "replay_diagnostics"
     target.mkdir(exist_ok=False)
     physical.write_atomic(target / "registration.json", dict(sources=sources, step_cap=26000,
                           per_source_step_cap=13000, stops="original frozen referee and raw source length"))

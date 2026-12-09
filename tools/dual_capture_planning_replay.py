@@ -35,8 +35,9 @@ def audit_indices(study, ledger):
 def nominal_sources(study, nominal):
     repeated = [row["id"] for row in nominal["verification"].values() if row["repeat_pass"]]
     # The equivalence anchor already has its frozen independent replay in R01.
-    front = [row["id"] for row in nominal["measured_pareto"] if row["role"] != "reference-equivalence"]
-    return [study / "runs" / name for name in dict.fromkeys([*repeated, *front])]
+    candidates = [row["id"] for row in nominal["candidates"]
+                  if row["qualified"] and row["role"] != "reference-equivalence"]
+    return [study / "runs" / name for name in dict.fromkeys([*repeated, *candidates])]
 
 
 def run_one(source, destination):
