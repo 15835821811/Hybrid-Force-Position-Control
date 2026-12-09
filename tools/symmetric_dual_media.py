@@ -121,13 +121,26 @@ def triad(scene,origin,rotation,length,width):
         scene.ngeom += 1
 
 
-def video(trace,cfg,xml,destination):
-    if destination.exists():
-        raise FileExistsError(destination)
+def render_plant(xml,cfg):
     plant = Plant(camera_xml(xml),cfg["home_left_joints_rad"],cfg["target_omega_body_rad_s"],
                   linear_velocity_W=cfg.get("target_linear_velocity_W_m_s"))
+    color_physical_geometry(plant.model)
+    return plant
+
+
+def load_render_tick(plant,trace,index):
+    d = plant.data
+    d.qpos[:] = trace["qpos"][index]
+    d.qvel[:] = trace["qvel"][index]
+    d.eq_active[:] = trace["eq_active"][index]
+    mujoco.mj_kinematics(plant.model,d)
+
+
+def video(trace,cfg,xml,destination,*,overlay=None):
+    if destination.exists():
+        raise FileExistsError(destination)
+    plant = render_plant(xml,cfg)
     m,d = plant.model,plant.data
-    color_physical_geometry(m)
     renderer = mujoco.Renderer(m,VIEW_HEIGHT,VIEW_WIDTH,max_geom=1024)
     temp = destination.with_suffix(".partial.mp4")
     ffmpeg = ["ffmpeg","-hide_banner","-loglevel","error","-nostdin","-y","-f","rawvideo","-pixel_format","rgb24",
@@ -145,13 +158,14 @@ def video(trace,cfg,xml,destination):
     titles = ("W   |   Fixed inertial view","Front   |   from +X","Top   |   from +Z","Side   |   from -Y")
     try:
         for frame,i in enumerate(sample_ids):
-            d.qpos[:] = trace["qpos"][i]
-            d.qvel[:] = trace["qvel"][i]
-            d.eq_active[:] = trace["eq_active"][i]
-            mujoco.mj_kinematics(m,d)
+            load_render_tick(plant,trace,i)
             canvas = Image.new("RGB",(WIDTH,HEIGHT),bg)
             draw = ImageDraw.Draw(canvas)
-            pose_state = Phase(int(trace["phase"][i])).name.replace("_"," ")
+            if overlay is None:
+                pose_state = Phase(int(trace["phase"][i])).name.replace("_"," ")
+                caption = None
+            else:
+                pose_state,caption = overlay(i)
             draw.text((19,10),f"{time[i]:06.3f} s   {pose_state}",fill=c,font=fonts[22])
             state = tuple("LATCHED" if trace["eq_active"][i,g] else "CONTACT" if trace["precontact"][i,k] else "OPEN"
                           for k,g in enumerate(plant.welds))
@@ -173,7 +187,9 @@ def video(trace,cfg,xml,destination):
             rho = trace["rho_ports"][i]
             bottom = f"World rates   target {target:.6f} deg/s   base {base:.6f} deg/s      Interface rho   L {rho[0]:.5f}   R {rho[1]:.5f}"
             draw.text((19,713),bottom,fill=c,font=fonts[17])
-            if cfg.get("motion_case")=="spatial":
+            if caption is not None:
+                draw.text((19,737),caption,fill=c,font=fonts[14])
+            elif cfg.get("motion_case")=="spatial":
                 translation = 1e3*trace["twist_T_W"][i,:3]
                 rotation = np.rad2deg(trace["twist_T_W"][i,3:])
                 components = (f"Target W  v XYZ  {translation[0]:+.3f}, {translation[1]:+.3f}, {translation[2]:+.3f} mm/s"

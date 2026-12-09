@@ -20,10 +20,10 @@ PORTS = ("Left", "Right")
 COLORS = ("#0072B2", "#D55E00")
 
 
-def save(fig, directory, name):
+def save(fig, directory, name, *, metadata=None):
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / (name + ".pdf")
-    fig.savefig(path, dpi=300)
+    fig.savefig(path, dpi=300, metadata=metadata)
     plt.close(fig)
     print(path)
 

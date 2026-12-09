@@ -96,6 +96,18 @@
 - 图 3 给出抓后首 2 s 的力旋量请求、名义分配、两条物理轨迹的实际净力旋量差、双口载荷、惯性与共旋速率、相对动能。[末端力矩协调消旋](figures/coordinated_braking.pdf)
 - 图 4 给出完整锁后 20 s 的相对运动、附加力矩进出、各组角动量分配及总动量漂移。竖虚线表示首次持续稳定起点，灰底表示保持资格窗口。[保持与守恒](figures/hold_and_conservation.pdf)
 
+### 捕获阶段补充曲线与完整回放
+
+图 5–8 使用同一条名义协同消旋轨迹的 0–6 s 捕获评价窗口。竖点线表示真实首次接触，竖虚线表示实际锁紧，浅灰色区间自第二锁起算。
+
+- 图 5 分别给出左右末端相对真实目标接口和相对控制器运动参考的位姿误差，姿态误差取 SO(3) 最短旋转角。对数坐标保留了接近阶段和锁紧前后的小量，水平点线表示原确认门槛。[捕获末端位姿误差](figures/capture_end_effector_pose_error.pdf)
+- 图 6 给出基座相对初态的世界系三轴平移和旋转向量。右列将位移模长、总转角与冻结融合基线比较。[基座偏移](figures/capture_base_displacement.pdf)
+- 图 7 给出两臂各七关节的转角、关节轴心相对初态的线位移模长、关节轴心线速度模长与带符号的关节角速度。轴心线速度由世界系轴心位置处的平移雅可比与广义速度计算，包含自由基座运动。[关节位置与速度](figures/capture_joint_kinematics.pdf)
+- 图 8 给出每个关节的角加速度和实际电机力矩，并放大接触与两次锁紧附近的变化。每个时刻保留入端和出端值，各列按各自量程显示。[关节角加速度与力矩](figures/capture_joint_acceleration_and_torque.pdf)
+- 图 9 从原始轨迹提取八个时刻，依次为初态、共同接近参考终点、首次接触、右口单锁、双锁、附加电机力矩达到峰值、首次持续稳定起点和双锁后 20 s。单锁和双锁分别对应 3.948 s 和 3.950 s 的真实采样，间隔一个物理积分步。[关键帧矩阵 PDF](figures/capture_event_matrix.pdf) · [PNG](figures/capture_event_matrix.png)
+
+完整任务视频采用四个固定惯性视角，显示左右口状态、主动制动阶段、目标与基座转速和双口载荷。全部 576 帧已解码核验，24 fps，画面覆盖 0–23.950 s 的原始仿真样本。[完整任务视频 MP4](full_capture.mp4) · [视频与关键帧记录](media.json)
+
 实现起点可由 `codex/dual-arm-optimal-capture-detumbling` 下的提交 `34f73bd` 追溯。运行该分支，在同一解释器和数值环境下，以已有结果身份和步数账本续做或复用。使用新的 `--study` 目录可从初态重新积分。
 
 ```powershell
@@ -103,6 +115,7 @@ Set-Location -LiteralPath 'E:\桌面\dual-arm-optimal-sync-detumbling'
 $capturePython = 'E:\桌面\dual-arm-joint-optimal-capture\.venv\Scripts\python.exe'
 & $capturePython -m v6_mujoco.dual_opt_capture.run optimal-sync
 & $capturePython -m tools.optimal_sync_detumbling_figures
+& $capturePython -m tools.optimal_sync_capture_media
 & $capturePython -m unittest discover -s tests/dual_opt_capture -v
 ```
 
