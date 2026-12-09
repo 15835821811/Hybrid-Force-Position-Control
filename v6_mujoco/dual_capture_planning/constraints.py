@@ -17,4 +17,7 @@ def qualified(row):
 def failure_label(row):
     if qualified(row):
         return "PASS"
-    return row["stop_status"] or row["status"] if not row["analysis_error"] else "ANALYSIS_OR_RUN_ERROR"
+    if row["analysis_error"]:
+        return "ANALYSIS_OR_RUN_ERROR"
+    stop = row["stop_status"]
+    return stop if stop and stop != "COMPLETED" else row["status"]

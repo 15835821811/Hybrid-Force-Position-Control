@@ -1,6 +1,6 @@
 """Independent campaign runner around the frozen truth, gates and packet controller."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
@@ -73,7 +73,7 @@ def simulate(directory, job):
     def adapter_factory(plan, config, frozen):
         return ScenarioAdapter(plan, config, frozen, reference, scenario)
 
-    with (directory / "run.log").open("w", encoding="utf-8") as log, redirect_stdout(log):
+    with (directory / "run.log").open("w", encoding="utf-8") as log, redirect_stdout(log), redirect_stderr(log):
         with patch.object(physical, "case_config", registered_config), patch.object(
                 synchronized, "OptimalAdapter", adapter_factory):
             result = physical.evaluate_candidate(
@@ -132,12 +132,15 @@ def replay(directory, destination):
         count += nstep
         return original_step(model, data, nstep)
 
+    def replay_plant(content, *unused_args, **unused_keywords):
+        return adapter.truth_plant(content)
+
     def no_integration(*args, **kwargs):
         raise ValueError("Public packet replay may not integrate")
 
     report = dict(source=str(directory), raw_index_sha256=result["raw_index_sha256"], status="FAIL")
     try:
-        with patch.object(referee, "Plant", adapter.truth_plant), patch.object(mujoco, "mj_step", integrated):
+        with patch.object(referee, "Plant", replay_plant), patch.object(mujoco, "mj_step", integrated):
             fixed, dynamics = referee.fixed_input(xml, cfg, trace)
         with patch.object(referee, "Policy", adapter.policy_factory), patch.object(mujoco, "mj_step", no_integration):
             packets = referee.control_time(xml, cfg, trace)
@@ -146,7 +149,10 @@ def replay(directory, destination):
             raise ValueError("Replay changed the physical integration count or lock events")
         report.update(status="PASS", fixed_input=fixed, dynamics=dynamics, public_packet=packets)
     except (AssertionError, ValueError, RuntimeError) as exception:
+        from traceback import format_exc
+
         report["error"] = repr(exception)
+        report["traceback"] = format_exc()
     report.update(steps=count, wall_s=perf_counter()-started)
     physical.write_atomic(destination, report)
     return report

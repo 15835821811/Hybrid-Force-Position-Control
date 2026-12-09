@@ -1,0 +1,1159 @@
+{
+  "job": {
+    "role": "validation",
+    "reference": null,
+    "scenario": {
+      "name": "attitude",
+      "archive_case": "nominal",
+      "spin_scale": 1.0,
+      "spin_axis_body": [],
+      "position_offset_W_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_offset_W_rad": [
+        0.012,
+        -0.008,
+        0.006
+      ],
+      "mass_factor": 1.0,
+      "inertia_factors": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "com_offset_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "joint_offset_rad": 0.0,
+      "right_port_offset_m": 0.0,
+      "contact_time_factor": 1.0,
+      "pose_noise_m": 0.0,
+      "pose_noise_rad": 0.0,
+      "delay_s": 0.0,
+      "seed": 61813
+    },
+    "controller": {
+      "alignment_s": 2.0,
+      "approach_s": 1.7,
+      "base_weight": 0.1,
+      "single_lock_energy_weight": 1.0,
+      "shape_offsets_rad": [
+        0.0,
+        -0.05
+      ],
+      "preload_N": 0.24,
+      "preload_ramp_s": 0.12,
+      "normal_mass_kg": 5.0,
+      "normal_damping_Ns_m": 1000.0,
+      "normal_stiffness_N_m": 1200.0,
+      "normal_speed_m_s": 0.0009,
+      "compliance_m": 7.5e-05,
+      "waiting_gap_m": 8e-05,
+      "seek_depth_m": 5.5e-05,
+      "seek_s": 0.24,
+      "detumble": true,
+      "detumble_ramp_s": 0.4,
+      "linear_damping_Ns_m": 24.0,
+      "angular_damping_Nms": 0.7,
+      "torque_slew_Nm_s": 8.0
+    },
+    "step_cap": 13000,
+    "timeout_s": 720.0,
+    "source_git": "55d152b607f24f6c1e968232e21665991c6ce1ce",
+    "id": "validation-attitude-f96218360139"
+  },
+  "status": "PASS",
+  "physical_pass": true,
+  "physical_result_sha256": "1d165400e186afc4eacc34423cf90c00baf5ef06799adeb2df92d1e53706b53d",
+  "raw_index_sha256": "8530a67e8e62294f4aaa4be11fa53a5e6f1d3f8c42fee91ebd2fbb209068da47",
+  "steps": 11975,
+  "stop_status": "COMPLETED",
+  "qualified_capture": true,
+  "qualified_hold": true,
+  "capture": {
+    "B_omega_rad_s": 0.01647242601466882,
+    "B_R_rad": 0.046277002185116364,
+    "base_rate_peak_rad_s": 0.045235242336809416,
+    "base_attitude_path_rad": 0.05446366036975898,
+    "L": 0.14651939941388076,
+    "rho_cap_by_port": [
+      0.14651939941388076,
+      0.11237267614061144
+    ],
+    "rho_common_by_port": [
+      0.14651939941388076,
+      0.11237267614061144
+    ],
+    "rho_full_by_port": [
+      0.14651939941388076,
+      0.11237267614061144
+    ],
+    "C_normal_Ns": [
+      0.0008313725058199942,
+      0.0006671944086885706
+    ],
+    "S_integral_Js": 0.0002724258154540661,
+    "E_rel_at_2_s_J": 5.056558965647448e-07,
+    "force_impulse_cap_Ns": [
+      0.05894832572753374,
+      0.08568270713423125
+    ],
+    "moment_impulse_cap_Nms": [
+      0.025665992637358026,
+      0.018154927020933465
+    ]
+  },
+  "diagnostics": {
+    "stable_after_latch_s": 2.2079999999997573,
+    "subsequent_exit_s": null,
+    "actual_shape_peak_from_home_rad": [
+      0.008751814746640552,
+      0.05249132750085117
+    ],
+    "actual_shape_at_latch2_rad": [
+      -1.5683811164577741,
+      1.5190553289674447
+    ],
+    "actual_shape_at_2s_rad": [
+      -1.5674512592429277,
+      1.5190452364224327
+    ],
+    "reference_peak_from_home_rad": [
+      0.0,
+      0.04999999999999982
+    ],
+    "shape_error_rms_rad": [
+      0.004168342995528743,
+      0.012013609282920983
+    ],
+    "base_displacement_peak_m": 0.002513402503534733,
+    "base_linear_speed_peak_m_s": 0.0025064083916680967,
+    "omega_base_final_rad_s": 0.0012549524970061608,
+    "omega_target_final_rad_s": 0.0012547120612611859,
+    "omega_locked_final_rad_s": 0.00125485389437987,
+    "H_C_W_final": [
+      0.0059549307972964535,
+      0.05191841588662513,
+      0.010452557693038636
+    ],
+    "inertia_eigenvalues_final_kg_m2": [
+      32.326927655332206,
+      42.41819158423566,
+      53.40282701641976
+    ],
+    "principal_axis_angle_final_deg": 78.17416802385831,
+    "locked_rotation_excess_final_J": 6.786212437045215e-06,
+    "segment_energy": {
+      "approach": {
+        "window_s": [
+          0.0,
+          3.8959999999997925
+        ],
+        "kinetic_change_J": 0.0010247380893317194,
+        "actuator_positive_J": 0.8008099901469252,
+        "actuator_negative_J": -0.6573409939616894,
+        "passive_J": -0.14244471351520505,
+        "weld_J": 0.0,
+        "other_contact_limit_J": -2.0158716183091966e-08,
+        "residual_J": 4.755780169953764e-07
+      },
+      "contact_to_first_lock": {
+        "window_s": [
+          3.8959999999997925,
+          3.947999999999787
+        ],
+        "kinetic_change_J": -1.3427932025493125e-05,
+        "actuator_positive_J": 0.00015652338220082144,
+        "actuator_negative_J": 0.0,
+        "passive_J": -0.00016985975200287974,
+        "weld_J": 0.0,
+        "other_contact_limit_J": -7.747358229951035e-08,
+        "residual_J": -1.4088641135340813e-08
+      },
+      "single_lock": {
+        "window_s": [
+          3.947999999999787,
+          3.9499999999997866
+        ],
+        "kinetic_change_J": 5.312396054368493e-07,
+        "actuator_positive_J": 6.450409247543558e-06,
+        "actuator_negative_J": 0.0,
+        "passive_J": -6.508741362300287e-06,
+        "weld_J": 2.979187374652249e-07,
+        "other_contact_limit_J": 2.7837909211475525e-09,
+        "residual_J": 2.8886919180720524e-07
+      },
+      "post_0_to_2": {
+        "window_s": [
+          3.9499999999997866,
+          5.949999999999567
+        ],
+        "kinetic_change_J": -0.002140483661835555,
+        "actuator_positive_J": 4.572332098108583e-06,
+        "actuator_negative_J": -0.0019100261779669715,
+        "passive_J": -0.00023467178971145567,
+        "weld_J": -5.396327347445984e-07,
+        "other_contact_limit_J": 0.0,
+        "residual_J": 1.816064795069454e-07
+      },
+      "post_2_to_20": {
+        "window_s": [
+          5.949999999999567,
+          23.949999999997605
+        ],
+        "kinetic_change_J": -5.057734571719427e-07,
+        "actuator_positive_J": 7.1091138041774135e-09,
+        "actuator_negative_J": -5.020369494335571e-07,
+        "passive_J": -1.0851871961341007e-08,
+        "weld_J": 6.207823115106669e-12,
+        "other_contact_limit_J": 0.0,
+        "residual_J": 4.2595662731742404e-14
+      }
+    },
+    "latch_power_left_right_W": [
+      [
+        [
+          0.0032205608018263648,
+          -0.0032537481975543625,
+          0.0,
+          3.7731704301549346e-07
+        ],
+        [
+          0.0032286318092835525,
+          -0.0032537481975543625,
+          -9.917411198027668e-06,
+          4.382114190335806e-06
+        ]
+      ],
+      [
+        [
+          0.0032217774382607167,
+          -0.003254993164746641,
+          0.0003078361486632854,
+          -1.598323269187947e-06
+        ],
+        [
+          0.002397801060998296,
+          -0.003254993164746641,
+          0.0012159780441556303,
+          0.0
+        ]
+      ]
+    ]
+  },
+  "events": [
+    {
+      "port": 0,
+      "first_contact_s": 3.8979999999997923,
+      "first_positive_contact_s": 3.8979999999997923,
+      "first_contact_relative_speed_si": [
+        0.0004296313084592055,
+        4.1649023131189835e-05
+      ],
+      "first_requested_s": 3.9499999999997866,
+      "requests": 1,
+      "first_approved_s": 3.9499999999997866,
+      "approvals": 1,
+      "actual_latch_s": 3.9499999999997866,
+      "pre_latch_normal_peak_N": 0.1736355368276804,
+      "normal_peak_N": 0.1736355368276804,
+      "pre_latch_normal_impulse_Ns": 0.0008313725058199942,
+      "pre_latch_detachments": 1,
+      "confirmation_start_s": 3.909999999999791,
+      "actual_confirmation_start_s": 3.909999999999791,
+      "confirmation_samples": 21,
+      "confirmation_positive": true,
+      "actual_rho_both": [
+        0.14651939941391,
+        0.11237267614067327
+      ],
+      "predicted_rho_both": [
+        0.12961455923448104,
+        0.1204627116438862
+      ],
+      "rho_event_left": [
+        0.0046582941793460435,
+        0.030176269526453532
+      ],
+      "rho_event_right": [
+        0.14651939941388076,
+        0.11237267614061144
+      ],
+      "rho_pre_40ms_both": [
+        0.013108925757356425,
+        0.09245967745079034
+      ],
+      "rho_post_0p5s_both": [
+        0.14651939941388076,
+        0.11237267614061144
+      ],
+      "confirmation_capture_max_si": [
+        4.924474025988448e-06,
+        1.0188406077761574e-05,
+        0.0001223264936461469,
+        0.0006907111983799298
+      ]
+    },
+    {
+      "port": 1,
+      "first_contact_s": 3.8959999999997925,
+      "first_positive_contact_s": 3.8959999999997925,
+      "first_contact_relative_speed_si": [
+        0.00045847936978650575,
+        7.499090433760506e-06
+      ],
+      "first_requested_s": 3.947999999999787,
+      "requests": 1,
+      "first_approved_s": 3.947999999999787,
+      "approvals": 1,
+      "actual_latch_s": 3.947999999999787,
+      "pre_latch_normal_peak_N": 0.04397321104446037,
+      "normal_peak_N": 0.04397321104446037,
+      "pre_latch_normal_impulse_Ns": 0.0006671944086885706,
+      "pre_latch_detachments": 1,
+      "confirmation_start_s": 3.907999999999791,
+      "actual_confirmation_start_s": 3.907999999999791,
+      "confirmation_samples": 21,
+      "confirmation_positive": true,
+      "actual_rho_both": [
+        0.013108925757369607,
+        0.09245967745094184
+      ],
+      "predicted_rho_both": [
+        0.013120072696846242,
+        0.09244169150473219
+      ],
+      "rho_event_left": [
+        0.0007222473226022193,
+        0.0007627923130236314
+      ],
+      "rho_event_right": [
+        0.013108925757356425,
+        0.09245967745079034
+      ],
+      "rho_pre_40ms_both": [
+        0.0007374947305855508,
+        0.0007788990414747585
+      ],
+      "rho_post_0p5s_both": [
+        0.14651939941388076,
+        0.11237267614061144
+      ],
+      "confirmation_capture_max_si": [
+        6.266999161878429e-06,
+        5.215927061834888e-06,
+        0.00014986124134991704,
+        4.4548674439653025e-05
+      ]
+    }
+  ],
+  "safety": {
+    "max_rho": [
+      0.14651939941388076,
+      0.11237267614061144
+    ],
+    "max_joint_acceleration_rad_s2": 1.3288469704969152,
+    "min_joint_margin_rad": 0.9659833794606631,
+    "min_joint_speed_margin_rad_s": 1.582742629110317,
+    "min_actuator_margin_nm": 38.777678847878384,
+    "min_margin_m_by_pair": {
+      "left_link0_collision__right_link0_collision": 0.455200622216499,
+      "left_link0_collision__right_link1_collision": 0.6126172405047542,
+      "left_link0_collision__right_link2_collision": 0.7576570236835033,
+      "left_link0_collision__right_link3_collision": 0.8436602518643215,
+      "left_link0_collision__right_link4_collision": 0.785404547446544,
+      "left_link0_collision__right_link5_collision": 0.6099217905810911,
+      "left_link0_collision__right_link6_collision": 0.6423023275679139,
+      "left_link0_collision__right_link7_collision": 0.6251369723159502,
+      "left_link0_collision__right_gripper_contact_pad": 0.6174585802010156,
+      "left_link1_collision__right_link0_collision": 0.6126171771693391,
+      "left_link1_collision__right_link1_collision": 0.7698640945127233,
+      "left_link1_collision__right_link2_collision": 0.9148809577542197,
+      "left_link1_collision__right_link3_collision": 1.0013586889641266,
+      "left_link1_collision__right_link4_collision": 0.9387336068072968,
+      "left_link1_collision__right_link5_collision": 0.7545298044352452,
+      "left_link1_collision__right_link6_collision": 0.7831855132972511,
+      "left_link1_collision__right_link7_collision": 0.7480261834725317,
+      "left_link1_collision__right_gripper_contact_pad": 0.7361265349537186,
+      "left_link2_collision__right_link0_collision": 0.7576606284967905,
+      "left_link2_collision__right_link1_collision": 0.9148818131561575,
+      "left_link2_collision__right_link2_collision": 1.059782594661916,
+      "left_link2_collision__right_link3_collision": 1.15382945211836,
+      "left_link2_collision__right_link4_collision": 1.0956542633766595,
+      "left_link2_collision__right_link5_collision": 0.9008212884082442,
+      "left_link2_collision__right_link6_collision": 0.9168126206780358,
+      "left_link2_collision__right_link7_collision": 0.8439928941722186,
+      "left_link2_collision__right_gripper_contact_pad": 0.8244949217950497,
+      "left_link3_collision__right_link0_collision": 0.8423270776079171,
+      "left_link3_collision__right_link1_collision": 0.9999686780787285,
+      "left_link3_collision__right_link2_collision": 1.1531082556780898,
+      "left_link3_collision__right_link3_collision": 1.206162664773033,
+      "left_link3_collision__right_link4_collision": 1.1117256139984946,
+      "left_link3_collision__right_link5_collision": 0.8976940596092412,
+      "left_link3_collision__right_link6_collision": 0.9074374914807862,
+      "left_link3_collision__right_link7_collision": 0.8057199083943509,
+      "left_link3_collision__right_gripper_contact_pad": 0.7851154510193736,
+      "left_link4_collision__right_link0_collision": 0.80455565356027,
+      "left_link4_collision__right_link1_collision": 0.9562586187438467,
+      "left_link4_collision__right_link2_collision": 1.1149492585632568,
+      "left_link4_collision__right_link3_collision": 1.1283121299653989,
+      "left_link4_collision__right_link4_collision": 0.995242014330622,
+      "left_link4_collision__right_link5_collision": 0.7637667603678737,
+      "left_link4_collision__right_link6_collision": 0.7721384141000963,
+      "left_link4_collision__right_link7_collision": 0.6654686209073437,
+      "left_link4_collision__right_gripper_contact_pad": 0.6451928864270093,
+      "left_link5_collision__right_link0_collision": 0.6827844105865201,
+      "left_link5_collision__right_link1_collision": 0.8229209182190576,
+      "left_link5_collision__right_link2_collision": 0.956880970609145,
+      "left_link5_collision__right_link3_collision": 0.9437614097604815,
+      "left_link5_collision__right_link4_collision": 0.8019104473444141,
+      "left_link5_collision__right_link5_collision": 0.5620234593327523,
+      "left_link5_collision__right_link6_collision": 0.5615678271404387,
+      "left_link5_collision__right_link7_collision": 0.43990334343379983,
+      "left_link5_collision__right_gripper_contact_pad": 0.4196170215287086,
+      "left_link6_collision__right_link0_collision": 0.6810154334725337,
+      "left_link6_collision__right_link1_collision": 0.8202568379165377,
+      "left_link6_collision__right_link2_collision": 0.9516195904001499,
+      "left_link6_collision__right_link3_collision": 0.9364352367961518,
+      "left_link6_collision__right_link4_collision": 0.7960315008800808,
+      "left_link6_collision__right_link5_collision": 0.5611011291179744,
+      "left_link6_collision__right_link6_collision": 0.5574358533460738,
+      "left_link6_collision__right_link7_collision": 0.42848365631633945,
+      "left_link6_collision__right_gripper_contact_pad": 0.4087034736743405,
+      "left_link7_collision__right_link0_collision": 0.6453115757963048,
+      "left_link7_collision__right_link1_collision": 0.7672789437793698,
+      "left_link7_collision__right_link2_collision": 0.8617636985615827,
+      "left_link7_collision__right_link3_collision": 0.8222830890194686,
+      "left_link7_collision__right_link4_collision": 0.680676789154593,
+      "left_link7_collision__right_link5_collision": 0.4397883237094642,
+      "left_link7_collision__right_link6_collision": 0.4284749140924934,
+      "left_link7_collision__right_link7_collision": 0.29949180271553527,
+      "left_link7_collision__right_gripper_contact_pad": 0.27974080317340877,
+      "left_gripper_contact_pad__right_link0_collision": 0.6349235168276408,
+      "left_gripper_contact_pad__right_link1_collision": 0.7529951499690496,
+      "left_gripper_contact_pad__right_link2_collision": 0.8424234888272958,
+      "left_gripper_contact_pad__right_link3_collision": 0.8021300178883154,
+      "left_gripper_contact_pad__right_link4_collision": 0.6605653136343618,
+      "left_gripper_contact_pad__right_link5_collision": 0.4195314195899792,
+      "left_gripper_contact_pad__right_link6_collision": 0.40870353570008616,
+      "left_gripper_contact_pad__right_link7_collision": 0.27974080316401445,
+      "left_gripper_contact_pad__right_gripper_contact_pad": 0.2599894633694428,
+      "left_link0_collision__left_link4_collision": 0.342820981077375,
+      "left_link0_collision__left_link5_collision": 0.34607592875633025,
+      "left_link0_collision__left_link6_collision": 0.3770222879081549,
+      "left_link0_collision__left_link7_collision": 0.47802355686482784,
+      "left_link1_collision__left_link5_collision": 0.3057137892918677,
+      "left_link1_collision__left_link6_collision": 0.3826082052278571,
+      "left_link1_collision__left_link7_collision": 0.5040895390695522,
+      "left_link2_collision__left_link6_collision": 0.30898123216849577,
+      "left_link2_collision__left_link7_collision": 0.439456525996486,
+      "left_link3_collision__left_link7_collision": 0.3743883859110059,
+      "right_link0_collision__right_link4_collision": 0.3122981884978773,
+      "right_link0_collision__right_link5_collision": 0.3059240163020434,
+      "right_link0_collision__right_link6_collision": 0.3523339253658264,
+      "right_link0_collision__right_link7_collision": 0.46350422086771,
+      "right_link1_collision__right_link5_collision": 0.29253301605013726,
+      "right_link1_collision__right_link6_collision": 0.36186133001953497,
+      "right_link1_collision__right_link7_collision": 0.48997863477202813,
+      "right_link2_collision__right_link6_collision": 0.3036079126804108,
+      "right_link2_collision__right_link7_collision": 0.4382268292646095,
+      "right_link3_collision__right_link7_collision": 0.3752874642634251,
+      "left_link2_collision__satellite_base_collision": 0.25989033380225823,
+      "left_link3_collision__satellite_base_collision": 0.3520868219091222,
+      "left_link4_collision__satellite_base_collision": 0.3894209878874731,
+      "left_link5_collision__satellite_base_collision": 0.3575292739321535,
+      "left_link6_collision__satellite_base_collision": 0.3675560052893006,
+      "left_link7_collision__satellite_base_collision": 0.46413856148042903,
+      "left_gripper_contact_pad__satellite_base_collision": 0.47707880557228716,
+      "right_link2_collision__satellite_base_collision": 0.2598903338304588,
+      "right_link3_collision__satellite_base_collision": 0.3520829885811196,
+      "right_link4_collision__satellite_base_collision": 0.3592378291712294,
+      "right_link5_collision__satellite_base_collision": 0.29320911173653763,
+      "right_link6_collision__satellite_base_collision": 0.34442072466503865,
+      "right_link7_collision__satellite_base_collision": 0.44685393056205663,
+      "right_gripper_contact_pad__satellite_base_collision": 0.46665196526438063,
+      "left_link0_collision__tumbling_target_geom": 0.40892331904588836,
+      "left_link1_collision__tumbling_target_geom": 0.4828995485673052,
+      "left_link2_collision__tumbling_target_geom": 0.5362720461068434,
+      "left_link3_collision__tumbling_target_geom": 0.49671607093383924,
+      "left_link4_collision__tumbling_target_geom": 0.35391183278384336,
+      "left_link5_collision__tumbling_target_geom": 0.14689646195445982,
+      "left_link6_collision__tumbling_target_geom": 0.14770503338236177,
+      "left_link7_collision__tumbling_target_geom": 0.01874624086554897,
+      "right_link0_collision__tumbling_target_geom": 0.40516704416784527,
+      "right_link1_collision__tumbling_target_geom": 0.4943780546447603,
+      "right_link2_collision__tumbling_target_geom": 0.5618670947878817,
+      "right_link3_collision__tumbling_target_geom": 0.5187723755745884,
+      "right_link4_collision__tumbling_target_geom": 0.38278978653811974,
+      "right_link5_collision__tumbling_target_geom": 0.14887564124986707,
+      "right_link6_collision__tumbling_target_geom": 0.14770431540775142,
+      "right_link7_collision__tumbling_target_geom": 0.0187455247950624,
+      "left_gripper_contact_pad__right_target_contact_plate": 0.24999509111872495,
+      "right_gripper_contact_pad__left_target_contact_plate": 0.2499943056245559,
+      "left_n206_spacer__satellite_base_collision": 0.47733309871865665,
+      "left_n206_spacer__tumbling_target_geom": 0.008995091118613609,
+      "left_n206_spacer__right_link0_collision": 0.6413599270096392,
+      "left_n206_spacer__right_link1_collision": 0.760441610495166,
+      "left_n206_spacer__right_link2_collision": 0.8514203718549237,
+      "left_n206_spacer__right_link3_collision": 0.8118221643436475,
+      "left_n206_spacer__right_link4_collision": 0.6703727591851363,
+      "left_n206_spacer__right_link5_collision": 0.4293738852174524,
+      "left_n206_spacer__right_link6_collision": 0.4187035353277471,
+      "left_n206_spacer__right_link7_collision": 0.2897408031640145,
+      "left_n206_spacer__right_gripper_contact_pad": 0.26998946336847524,
+      "right_n206_spacer__satellite_base_collision": 0.4663631963382086,
+      "right_n206_spacer__tumbling_target_geom": 0.008994305624465303,
+      "right_n206_spacer__left_link0_collision": 0.6229621488826546,
+      "right_n206_spacer__left_link1_collision": 0.74273616976364,
+      "right_n206_spacer__left_link2_collision": 0.8330456458487645,
+      "right_n206_spacer__left_link3_collision": 0.7946338768562644,
+      "right_n206_spacer__left_link4_collision": 0.6546550214973383,
+      "right_n206_spacer__left_link5_collision": 0.4293673782908294,
+      "right_n206_spacer__left_link6_collision": 0.4187034733000258,
+      "right_n206_spacer__left_link7_collision": 0.28974080317340906,
+      "right_n206_spacer__left_gripper_contact_pad": 0.2699894633688742,
+      "bus__target": 0.31283092363285075
+    },
+    "momentum_drift": {
+      "P_W": 1.1126048034770436e-08,
+      "H_C_W": 1.2966162779240398e-08,
+      "P_W_relative": 1.213951364405957e-07,
+      "H_C_W_relative": 2.4329544060174914e-07
+    }
+  },
+  "timing": {
+    "total_s": 64.60469279999998,
+    "initialization_s": 0.07586799999999982,
+    "integration_s": 0.7736051000004096,
+    "journal_s": 7.008902000000418,
+    "closed_loop_wall_s": 63.426104499999994,
+    "postprocess_s": 1.1027202999999872
+  },
+  "decision_timing": {
+    "samples": 11975,
+    "mean_ms": 1.8124090354906055,
+    "p95_ms": 6.633409999999998,
+    "p99_ms": 7.286194,
+    "max_ms": 10.0179,
+    "beyond_2ms": 2498
+  },
+  "observed": {
+    "impact": {
+      "predictions": [
+        {
+          "ports": [
+            1
+          ],
+          "prior_weld_ports": [],
+          "point_W_m": [
+            [
+              0.7962257070991049,
+              -0.1453262911010207,
+              -0.019865944626210934
+            ]
+          ],
+          "outward_normal_W": [
+            [
+              -0.06233528600607158,
+              -0.9948019406734708,
+              -0.08051963084140823
+            ]
+          ],
+          "restitution": 0.0,
+          "inverse_contact_inertia": [
+            [
+              0.5073067669162674,
+              -0.16356819515301252,
+              -0.12051934740587855,
+              -0.7732339485667493,
+              0.14771193071014554,
+              -0.7557551052429667
+            ],
+            [
+              -0.1635681951530125,
+              0.2360684723296143,
+              0.1089274522467868,
+              0.7439543995189148,
+              -0.0550126844750741,
+              0.7329399565408883
+            ],
+            [
+              -0.12051934740587854,
+              0.10892745224678682,
+              0.6584094637868109,
+              1.4262829839266622,
+              -0.15770919644586626,
+              0.9991897926196515
+            ],
+            [
+              -0.7732339485667494,
+              0.7439543995189152,
+              1.4262829839266624,
+              17.327196787304423,
+              9.908142226250462,
+              6.474037714922458
+            ],
+            [
+              0.14771193071014557,
+              -0.055012684475074194,
+              -0.15770919644586703,
+              9.908142226250463,
+              65.95642440419641,
+              2.4333108044651195
+            ],
+            [
+              -0.7557551052429666,
+              0.7329399565408886,
+              0.9991897926196514,
+              6.474037714922458,
+              2.433310804465119,
+              10.412222453786507
+            ]
+          ],
+          "equivalent_contact_inertia_scaled": [
+            [
+              2.6080790862158794,
+              1.484832710983929,
+              0.06962147270136568,
+              0.3018987610814487,
+              -0.11257067495605275,
+              0.6196106038358082
+            ],
+            [
+              1.484832710983929,
+              6.559488643917586,
+              -0.1321191189445997,
+              -1.1911265763727865,
+              0.29839128120682723,
+              -2.741967329685167
+            ],
+            [
+              0.06962147270136569,
+              -0.1321191189445996,
+              2.005634956948303,
+              -1.3492913216066422,
+              0.2852084423592103,
+              -1.0088351498653112
+            ],
+            [
+              0.30189876108144875,
+              -1.1911265763727874,
+              -1.3492913216066422,
+              9.51905193419371,
+              -1.3590834399359932,
+              -3.248661838996764
+            ],
+            [
+              -0.11257067495605279,
+              0.29839128120682734,
+              0.28520844235921033,
+              -1.3590834399359932,
+              1.736806339798765,
+              -0.12629324655603674
+            ],
+            [
+              0.6196106038358082,
+              -2.741967329685167,
+              -1.0088351498653112,
+              -3.2486618389967648,
+              -0.12629324655603674,
+              15.001519747665009
+            ]
+          ],
+          "existing_weld_impulse_on_robot_W": [],
+          "direction_mass_kg": [
+            4.2406109349383945
+          ],
+          "free_direction_mass_kg": [
+            4.240610934938394
+          ],
+          "relative_twist_W": [
+            [
+              2.980202692832567e-05,
+              0.00047899519265277033,
+              3.861301199391959e-05,
+              8.621774850309238e-08,
+              7.600499811466488e-08,
+              2.39906769890913e-07
+            ]
+          ],
+          "separating_before_m_s": [
+            -0.0004814721705678031
+          ],
+          "separating_after_m_s": [
+            1.6263032587282567e-19
+          ],
+          "normal_impulse_Ns": [
+            0.0020417361513783497
+          ],
+          "linear_impulse_on_robot_W_Ns": [
+            [
+              -0.00012727220694510528,
+              -0.0020311230857343655,
+              -0.00016439984118454232
+            ]
+          ],
+          "angular_impulse_on_robot_W_Nms": [
+            [
+              -2.227447286488084e-05,
+              0.00012418180897157824,
+              -0.0015169942739204085
+            ]
+          ],
+          "base_velocity_increment_W": [
+            -4.5294173486455893e-07,
+            2.2703531597516582e-07,
+            -6.147205769563185e-09,
+            -1.2098676248856827e-07,
+            -4.044930810906339e-08,
+            -4.656845758309257e-06
+          ],
+          "robot_momentum_increment_W": [
+            -0.00012727220694510577,
+            -0.002031123085734367,
+            -0.00016439984118454316,
+            -2.227447286488028e-05,
+            0.00012418180897157883,
+            -0.0015169942739204103
+          ],
+          "total_momentum_increment_W": [
+            -5.149960319306146e-19,
+            -1.3010426069826053e-18,
+            -8.673617379884035e-19,
+            5.55653613398821e-19,
+            6.34427677493471e-19,
+            -1.734723475976807e-18
+          ],
+          "weld_velocity_increment_residual": 0.0,
+          "first_contact_s": 3.8959999999997925,
+          "prediction_time_s": 3.8939999999997927,
+          "other_contact_at_prediction": [
+            false,
+            false
+          ],
+          "first_contact_si": [
+            [
+              2.498434902692712e-06,
+              5.025203515138805e-06,
+              0.00045847936978650575,
+              7.499090433760506e-06
+            ]
+          ],
+          "measured_normal_impulse_first_10ms_Ns": [
+            4.3973211044455526e-05
+          ],
+          "measured_normal_impulse_to_lock_Ns": [
+            0.0006671944086885707
+          ],
+          "actual_window_s": [
+            0.009999999999998899
+          ],
+          "normal_impulse_error_first_10ms_Ns": [
+            0.0019977629403338942
+          ]
+        },
+        {
+          "ports": [
+            0
+          ],
+          "prior_weld_ports": [],
+          "point_W_m": [
+            [
+              0.8149402925656936,
+              0.15311555559727374,
+              0.004290384565039761
+            ]
+          ],
+          "outward_normal_W": [
+            [
+              0.06237528377118662,
+              0.9947970373151591,
+              0.0805492304335968
+            ]
+          ],
+          "restitution": 0.0,
+          "inverse_contact_inertia": [
+            [
+              0.7028960696563645,
+              0.18309683808424151,
+              -0.043691938442215694,
+              0.30347861705641554,
+              -0.20614433861500428,
+              2.021348724471381
+            ],
+            [
+              0.18309683808424154,
+              0.21452535496540476,
+              -0.00912126755544454,
+              0.011649834706606823,
+              -0.05031730052549739,
+              0.9446117223163145
+            ],
+            [
+              -0.0436919384422157,
+              -0.009121267555444514,
+              0.5346777784114688,
+              -0.7945138100668128,
+              0.6878871670098776,
+              -0.39072228392029545
+            ],
+            [
+              0.30347861705641554,
+              0.011649834706606722,
+              -0.7945138100668127,
+              11.956955830183404,
+              -6.8036049596647015,
+              3.520934020619401
+            ],
+            [
+              -0.20614433861500392,
+              -0.0503173005254972,
+              0.6878871670098778,
+              -6.803604959664704,
+              66.46397654006196,
+              0.12342065136204727
+            ],
+            [
+              2.02134872447138,
+              0.9446117223163144,
+              -0.3907222839202954,
+              3.5209340206194004,
+              0.12342065136204727,
+              18.74439606605744
+            ]
+          ],
+          "equivalent_contact_inertia_scaled": [
+            [
+              2.248485669201335,
+              -1.0886995448441772,
+              0.026454082060104023,
+              0.049487316320250274,
+              0.06731626241837918,
+              -1.8802921442586813
+            ],
+            [
+              -1.0886995448441772,
+              6.621202967189084,
+              -0.02075606131348684,
+              0.95819112956727,
+              0.12095299032381412,
+              -2.3477950032807646
+            ],
+            [
+              0.02645408206010401,
+              -0.02075606131348684,
+              2.0860181287740716,
+              1.2793396200710523,
+              -0.08460351360605133,
+              0.1770045847587267
+            ],
+            [
+              0.049487316320250274,
+              0.9581911295672696,
+              1.279339620071052,
+              10.38394164015397,
+              0.9434696557446893,
+              -2.2262893329823545
+            ],
+            [
+              0.06731626241837921,
+              0.12095299032381407,
+              -0.08460351360605133,
+              0.9434696557446893,
+              1.6135423859455653,
+              -0.3390259230383844
+            ],
+            [
+              -1.8802921442586817,
+              -2.3477950032807646,
+              0.1770045847587267,
+              -2.2262893329823545,
+              -0.33902592303838447,
+              9.003056940604482
+            ]
+          ],
+          "existing_weld_impulse_on_robot_W": [],
+          "direction_mass_kg": [
+            4.178428479161418
+          ],
+          "free_direction_mass_kg": [
+            4.178428479161418
+          ],
+          "relative_twist_W": [
+            [
+              -2.818278066045541e-05,
+              -0.0004592906072785584,
+              -3.650960043211429e-05,
+              -2.8212797774027076e-06,
+              -9.7729702071888e-07,
+              -1.0128794347644826e-06
+            ]
+          ],
+          "separating_before_m_s": [
+            -0.0004615996645467935
+          ],
+          "separating_after_m_s": [
+            0.0
+          ],
+          "normal_impulse_Ns": [
+            0.0019287611843136793
+          ],
+          "linear_impulse_on_robot_W_Ns": [
+            [
+              0.00012030702619841572,
+              0.0019187259118437258,
+              0.0001553602290866596
+            ]
+          ],
+          "angular_impulse_on_robot_W_Nms": [
+            [
+              2.1050071233399235e-05,
+              -0.00011735568167713322,
+              0.0014330624843534167
+            ]
+          ],
+          "base_velocity_increment_W": [
+            -4.901132687443591e-07,
+            -2.3010762454546214e-07,
+            5.6561966325599395e-08,
+            8.190522454743339e-07,
+            -2.223777782560535e-07,
+            5.12880700388832e-06
+          ],
+          "robot_momentum_increment_W": [
+            0.00012030702619841591,
+            0.0019187259118437247,
+            0.00015536022908665853,
+            2.1050071233398842e-05,
+            -0.00011735568167713248,
+            0.0014330624843534169
+          ],
+          "total_momentum_increment_W": [
+            2.0328790734103208e-19,
+            -8.673617379884035e-19,
+            -1.0570971181733668e-18,
+            -3.9302328752599536e-19,
+            7.098136097991037e-19,
+            2.168404344971009e-19
+          ],
+          "weld_velocity_increment_residual": 0.0,
+          "first_contact_s": 3.8979999999997923,
+          "prediction_time_s": 3.8959999999997925,
+          "other_contact_at_prediction": [
+            false,
+            true
+          ],
+          "first_contact_si": [
+            [
+              1.4782234085099643e-06,
+              1.0328841834255471e-05,
+              0.0004296313084592055,
+              4.1649023131189835e-05
+            ]
+          ],
+          "measured_normal_impulse_first_10ms_Ns": [
+            4.009376774011298e-05
+          ],
+          "measured_normal_impulse_to_lock_Ns": [
+            0.0008313725058199942
+          ],
+          "actual_window_s": [
+            0.009999999999998899
+          ],
+          "normal_impulse_error_first_10ms_Ns": [
+            0.0018886674165735663
+          ]
+        }
+      ],
+      "common_origin_W_m": [
+        0.05845738244681375,
+        0.0,
+        0.0028633977588349035
+      ],
+      "normal_impulse_predicted_Ns": [
+        0.0019287611843136793,
+        0.0020417361513783497
+      ],
+      "angular_impulse_predicted_net_W_Nms": [
+        -1.2244016314816062e-06,
+        6.826127294445023e-06,
+        -8.393178956699185e-05
+      ],
+      "angular_impulse_actual_to_lock_W_Nms_by_port": [
+        [
+          -2.6019149644639995e-05,
+          0.0001206871880079871,
+          0.0010365366768462626
+        ],
+        [
+          1.600889582355783e-05,
+          0.00011760027295180883,
+          -0.0004967310611727332
+        ]
+      ],
+      "angular_impulse_actual_to_lock_net_W_Nms": [
+        -1.0010253821082165e-05,
+        0.00023828746095979595,
+        0.0005398056156735295
+      ]
+    },
+    "postcapture": {
+      "second_lock_s": 3.9499999999997866,
+      "dual_lock_interval_s": 0.0019999999999997797,
+      "relative_energy_at_lock_J": 0.0021409679802111272,
+      "relative_energy_integral_Js": 0.00027260042901190083,
+      "relative_energy_final_J": 2.2268271039237032e-13,
+      "stable_from_dual_lock_s": 2.2079999999997573,
+      "stability_exit_s": null,
+      "task_time_s": 6.157999999999544,
+      "load_fraction_by_port": [
+        0.14651939941388076,
+        0.11237267614061144
+      ],
+      "absolute_motor_work_J": 0.001957008286265287,
+      "qualified_hold": true
+    },
+    "observed": {
+      "force_peak_N_by_port": [
+        3.0779459998825485,
+        2.9050334499145403
+      ],
+      "moment_peak_Nm_by_port": [
+        0.17219952055078286,
+        0.14238780699536235
+      ],
+      "joint_position_peak_abs_rad": [
+        0.1423729221340734,
+        1.3029166205393368,
+        0.08578217230015366,
+        1.6585338456116758,
+        0.07777754618852241,
+        1.1811965760929632,
+        0.7043225279000538,
+        0.14097258443764552,
+        1.295220681607827,
+        0.09062240226913469,
+        1.7009914834112478,
+        0.8506163844833743,
+        1.3604988945538998,
+        0.13454311370437996
+      ],
+      "joint_speed_peak_rad_s": [
+        0.14672812533981966,
+        0.5116573708896828,
+        0.108113370636353,
+        0.15686660277226033,
+        0.1419182438953292,
+        0.506150887971184,
+        0.381576476208901,
+        0.15038378941207511,
+        0.5052532089537062,
+        0.12629692785427407,
+        0.19162083821267567,
+        0.49411022760596063,
+        0.588116300807946,
+        0.2105798455654241
+      ],
+      "joint_acceleration_peak_rad_s2": [
+        0.31265977008152435,
+        0.8782100841875995,
+        0.3193163311880322,
+        0.8204785474718531,
+        1.2552505134125216,
+        0.9136545659108222,
+        1.239832062076,
+        0.40551637117190076,
+        0.8809927412889456,
+        0.5209043756410122,
+        0.4638168879383405,
+        1.3288469704969152,
+        0.9722948390568551,
+        1.108754722894704
+      ],
+      "joint_torque_peak_abs_Nm": [
+        0.6189120718297572,
+        2.1757481400736767,
+        0.37109790044030994,
+        1.0052980696659466,
+        0.11673898632322637,
+        0.14326991080140297,
+        0.04213521320910123,
+        0.7080258154808485,
+        2.1894413098596126,
+        0.4373186799097355,
+        1.0371083105620569,
+        0.10881128458088327,
+        0.22232115212161466,
+        0.025423558348000867
+      ],
+      "relative_pose_and_speed_peak_capture_si": [
+        [
+          0.3453288619701274,
+          0.49923274439984333,
+          0.2933791263339147,
+          0.4985596622169711
+        ],
+        [
+          0.3463100376940254,
+          0.4992316706856158,
+          0.2977008694793271,
+          0.4986805628593596
+        ]
+      ]
+    },
+    "double_lock": {
+      "rigid_projection_relative_energy_J": 0.0021403851656477506,
+      "measured_relative_energy_J": 0.00214096798021113,
+      "projected_momentum_error": 1.145871518836511e-16,
+      "ideal_joint_acceleration_singular_values": [
+        21.009928111461527,
+        14.200998846354329,
+        7.454680999148436,
+        3.9338240377798486,
+        2.2205458999789367,
+        1.562643459081639,
+        0.809286906649468,
+        0.24865577192143837,
+        1.1265169335940526e-15,
+        1.0781462902969727e-15,
+        5.939758465601128e-16,
+        3.4828456020394444e-16,
+        1.5777288965852245e-16,
+        6.325604762310117e-17
+      ],
+      "ideal_internal_joint_rank": 8,
+      "port_load_response_singular_values": [
+        0.914270024468753,
+        0.6977974308883623,
+        0.439344541834584,
+        0.32891292977681136,
+        0.30407865679257595,
+        0.27998097515068193,
+        0.06330808595767563,
+        0.03762180034293773,
+        0.03162054579945426,
+        0.025612188202732016,
+        0.016527184416638786,
+        0.009771322003986987
+      ],
+      "target_net_wrench_response_singular_values": [
+        4.231139639641067,
+        3.629541601533125,
+        2.0935697350443294,
+        0.09771615819261872,
+        0.07203857982269044,
+        0.045312346492438614
+      ]
+    },
+    "capture_motion": {
+      "capture_joint_acceleration_rms_rad_s2": 0.29076896448532974,
+      "capture_motor_absolute_work_J": 1.8512609705383327,
+      "task_motor_absolute_work_J": 1.8532179788245982
+    }
+  },
+  "analysis_error": null
+}
