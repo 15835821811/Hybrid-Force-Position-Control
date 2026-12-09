@@ -13,3 +13,31 @@
 | 7 | 复核重放、守恒、预测误差及图表，编写研究报告并对照全部验收条件。 |
 
 初始科学假设见任务文档第 3 节。P4 优于 P0、同步与异步的优劣及多工况外推均待检验。
+
+## 复现入口及数据位置
+
+使用冻结环境 Python 3.9.18 与 `configs/dual_capture_planning/requirements.txt` 列出的依赖。在研究工作树根目录执行以下命令。例中重新积分使用新的目录，已有实验的预约、失败及原始轨迹仍可查证。
+
+```powershell
+$capturePython = 'E:\桌面\dual-arm-joint-optimal-capture\.venv\Scripts\python.exe'
+& $capturePython -m unittest discover -s tests/dual_opt_capture -v
+& $capturePython -m unittest discover -s tests/dual_capture_planning -v
+& $capturePython -m v6_mujoco.dual_opt_capture.run --study output/dual_capture_planning/recreated/p0 optimal-sync
+& $capturePython -m tools.dual_capture_planning_p0 --study output/dual_capture_planning/recreated/p0
+& $capturePython -m v6_mujoco.dual_capture_planning.run --baseline output/dual_capture_planning/recreated/p0 model-check --output output/dual_capture_planning/recreated/model_checks.json
+& $capturePython -m v6_mujoco.dual_capture_planning.run --baseline output/dual_capture_planning/recreated/p0 equivalence --output output/dual_capture_planning/recreated/reference
+& $capturePython -m v6_mujoco.dual_capture_planning.run --baseline output/dual_capture_planning/recreated/p0 nominal --study output/dual_capture_planning/recreated/campaign --reference-check output/dual_capture_planning/recreated/reference
+& $capturePython -m v6_mujoco.dual_capture_planning.run --baseline output/dual_capture_planning/recreated/p0 validation --from-study output/dual_capture_planning/recreated/campaign --study output/dual_capture_planning/recreated/campaign/heldout --reference-check output/dual_capture_planning/recreated/reference
+& $capturePython -m v6_mujoco.dual_capture_planning.run --baseline output/dual_capture_planning/recreated/p0 validation --from-study output/dual_capture_planning/recreated/campaign --study output/dual_capture_planning/recreated/campaign/boundaries --reference-check output/dual_capture_planning/recreated/reference --config configs/dual_capture_planning/boundary.json
+```
+
+在当前已有的归档上，以下入口使用默认研究目录复核名义结果并生成图表。
+
+```powershell
+& $capturePython -m tools.dual_capture_planning_replay
+& $capturePython -m tools.dual_capture_planning_lock_assay
+& $capturePython -m tools.dual_capture_planning_figures
+& $capturePython -m tools.dual_capture_planning_analysis
+```
+
+`campaign.json` 记录模型、固定控制器、代码内容、环境和归一化尺度。每个物理候选有预登记 `job.json`、有效配置、仿真状态、资格 JSON 和分析收据。完整数值数组保存在本地研究工作树的 `runs/capture/raw/`，其块顺序、类型、维度及 SHA-256 在 Git 跟踪的索引内。读取或独立重放时先校验索引与各数据块。保留提交用于恢复可读的证据与代码，新的仿真目录用于重新生成大块数据。
