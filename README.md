@@ -1,7 +1,34 @@
-# Flexiv Rizon 4s：Simscape → MuJoCo 仿真环境
+# 自由漂浮双臂同步捕获与协同消旋
+
+本轮发布分支为 `codex/dual-arm-optimal-capture-detumbling`。它以最新双臂融合捕获提交 `9f3b430` 为起点，收录六维同步接近、渐进柔顺捕获、状态触发双锁及双臂末端力矩协调消旋的完整实现和验证结果。[冻结融合基线](https://github.com/15835821811/Hybrid-Force-Position-Control/tree/codex/dual-arm-force-position-shape)
+
+## 名义结果
+
+右口在 3.948 s 锁紧，左口在 3.950 s 锁紧，随后通过锁后 20 s 保持。同一捕获计划下，加入协同消旋后，锁后首 2 s 相对动能积分下降 **26.3%**，首次持续稳定由锁后 **4.642 s** 提前到 **2.198 s**。独立固定输入重放和公开观测重放均通过。10 ms 感知延迟配对在首锁前触发原连续接触门，失败记录随实验一并保留。
+
+## 实验材料
+
+- [完整实验报告](output/dual_opt_capture/optimal_sync_detumbling/report.md) · [三组方法对照数据](output/dual_opt_capture/optimal_sync_detumbling/comparison.json) · [独立重放](output/dual_opt_capture/optimal_sync_detumbling/independent_replay.json)
+- [完整四视角任务视频](output/dual_opt_capture/optimal_sync_detumbling/full_capture.mp4) · [八帧矩阵 PDF](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_event_matrix.pdf) · [八帧矩阵 PNG](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_event_matrix.png)
+- [末端位姿误差](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_end_effector_pose_error.pdf) · [基座偏移](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_base_displacement.pdf) · [双臂关节位置与速度](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_joint_kinematics.pdf) · [关节角加速度与电机力矩](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_joint_acceleration_and_torque.pdf)
+
+## 复现
+
+在仓库根目录运行。实测环境为 Python 3.9、MuJoCo 3.3.2、NumPy 1.26.4 和 SciPy 1.11.2。生成视频需要 FFmpeg 和 FFprobe。视频和逐拍轨迹由 Git LFS 管理。[启动配置](configs/dual_opt_capture/optimal_sync_detumbling.json) · [模块说明](v6_mujoco/dual_opt_capture/README.md)
+
+```powershell
+python -m v6_mujoco.dual_opt_capture.run optimal-sync
+python -m tools.optimal_sync_detumbling_figures
+python -m tools.optimal_sync_capture_media
+```
+
+<details>
+<summary>历史实验与原 Flexiv Rizon 4s 仿真环境说明</summary>
+
+## Flexiv Rizon 4s：Simscape → MuJoCo 仿真环境
 
 <!-- S03 CURRENT START -->
-## 当前版本：S03 时间—路径—臂形规划
+## 历史 S03 时间—路径—臂形规划
 
 **局部候选权限通过，连续任务收益未建立。** 冻结理想 SensorPacket 与 C2 CA18 后，四个登记状态上的新变量能改变预测动作和命名裕量；四条 B1/B2 配对均未捕获。名义 B1/B2 分别于 8.04/7.24 s 停止，H2 两者均于 6.44 s 停止。有限策略失败不证明整个五维参数族无解。
 
@@ -365,3 +392,5 @@ C:\Users\admin\.conda\envs\rltoorch\python.exe -m v6_mujoco.fpmfc.contact_compar
 - `output/visualization/visualization_validation.json`：图片哈希与视频全流解码验收。
 
 MuJoCo 的 C XML 加载器在本机不能直接打开含中文的路径，`model.py` 因此将 XML 文本和 STL 字节显式传入 `MjModel.from_xml_string`；请通过上述 Python 入口加载模型。
+
+</details>
