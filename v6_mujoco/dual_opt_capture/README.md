@@ -33,3 +33,12 @@ python -m tools.dual_opt_capture_figures --checkpoint 72
 ```
 
 已有 72 槽位固定计划及 15 个配对压力试验见 [研究报告](../../output/dual_opt_capture/seed1_v2/report.md)。
+
+## 同步柔顺捕获与末端力矩协调
+
+```powershell
+python -m v6_mujoco.dual_opt_capture.run optimal-sync
+python -m tools.optimal_sync_detumbling_figures
+```
+
+该入口读取同一冻结物理场景，续做共同接近、联合位—形规划与渐进柔顺捕获、闭链末端力矩协调及锁后 20 s 保持。结果和复现环境见 [实验报告](../../output/dual_opt_capture/optimal_sync_detumbling/report.md)。
