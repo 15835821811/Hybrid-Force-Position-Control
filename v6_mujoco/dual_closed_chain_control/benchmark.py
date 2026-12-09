@@ -16,6 +16,7 @@ from v6_mujoco.dual_opt_capture import synchronized
 from v6_mujoco.dual_opt_capture.synchronized import OptimalAdapter, OptimalSettings
 
 from .adapter import PostCaptureAdapter
+from .replay import capture_refusal, packet_schedule
 from .scenarios import registered_case
 from .tasks import METHODS
 
@@ -196,10 +197,18 @@ def replay(root, trial, *, check_frozen=False, attempt=1):
     try:
         with patch.object(referee, "Plant", replay_plant), patch.object(
                 physical.mujoco, "mj_step", counted_step):
-            fixed, dynamics = referee.fixed_input(xml, config, trace)
+            if result["stop_status"] == "UNCONFIRMED_ACTUAL_CONTACT":
+                fixed = capture_refusal(adapter.truth_plant(xml), trace, result)
+                dynamics = None
+            else:
+                fixed, dynamics = referee.fixed_input(xml, config, trace)
         with patch.object(referee, "Policy", adapter.policy_factory), patch.object(
                 physical.mujoco, "mj_step", forbid_step):
-            public = referee.control_time(xml, config, trace)
+            if "post_lock_measurement" in config:
+                policy = adapter.policy_factory(xml, config["home_left_joints_rad"], config)
+                public = packet_schedule(policy, config, trace)
+            else:
+                public = referee.control_time(xml, config, trace)
         if steps != budget:
             raise ValueError("Replayed step count differs from the original")
         evidence.update(fixed_input=fixed, dynamics=dynamics, public_packet=public)

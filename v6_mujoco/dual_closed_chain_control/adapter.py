@@ -4,11 +4,19 @@ from v6_mujoco.dual_opt_capture.fusion import FusionApproach
 from v6_mujoco.dual_opt_capture.synchronized import OptimalAdapter, SynchronizedApproach
 
 from .controller import ClosedChainController, record_defaults
+from .measurement import PostLockMeasurement
 
 
 class PostCaptureAdapter(OptimalAdapter):
     def __init__(self, plan, config, settings, modes):
         super().__init__(plan, config, settings)
+        if "post_lock_measurement" in config:
+            original_frontend = self.frontend
+
+            def frontend(sensors, *, public):
+                return PostLockMeasurement(original_frontend(sensors, public=public), config["post_lock_measurement"])
+
+            self.frontend = frontend
 
         class PostCaptureApproach(SynchronizedApproach):
             def __init__(self, plant, config, settings):
