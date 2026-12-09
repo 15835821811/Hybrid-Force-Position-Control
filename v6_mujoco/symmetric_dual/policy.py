@@ -62,6 +62,15 @@ class HomeApproachController(DualController):
         if data.time >= self.approach_start_s:
             return super().desired_velocity(data, ports, loads, M)
 
+        position, attitude, velocity, omega, twist = self.alignment_motion(data, ports)
+        tip = data.site_xpos[self.plant.tool]
+        tip_R = data.site_xmat[self.plant.tool].reshape(2, 3, 3)
+        error = Rotation.from_matrix(attitude @ tip_R.transpose(0, 2, 1)).as_rotvec()
+        desired = np.column_stack((velocity+22.*(position-tip), omega+18.*error))-twist
+        G, drift = self.task_velocity_map(data, ports, M)
+        return self.joint_velocity(data, G, drift, desired.ravel())
+
+    def alignment_motion(self, data, ports):
         goals = np.array([port.target_p for port in ports])
         rotations = np.array([port.target_R for port in ports])
         twist = np.array([port.target_J @ data.qvel for port in ports])
@@ -78,12 +87,7 @@ class HomeApproachController(DualController):
         after_p, after_R = reference(h)
         velocity = (after_p-before_p)/(2.*h)
         omega = Rotation.from_matrix(after_R @ before_R.transpose(0, 2, 1)).as_rotvec()/(2.*h)
-        tip = data.site_xpos[self.plant.tool]
-        tip_R = data.site_xmat[self.plant.tool].reshape(2, 3, 3)
-        error = Rotation.from_matrix(attitude @ tip_R.transpose(0, 2, 1)).as_rotvec()
-        desired = np.column_stack((velocity+22.*(position-tip), omega+18.*error))-twist
-        G, drift = self.task_velocity_map(data, ports, M)
-        return self.joint_velocity(data, G, drift, desired.ravel())
+        return position, attitude, velocity, omega, twist
 
 
 class Policy:

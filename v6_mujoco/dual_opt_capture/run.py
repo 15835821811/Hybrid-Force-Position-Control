@@ -981,11 +981,19 @@ def main():
     cli = commands.add_parser("fusion", help="Run the state-triggered, full nominal capture")
     cli.add_argument("--settings", type=Path, default=CONFIG / "fusion.json")
     cli.add_argument("--id", default="fusion_nominal")
+    cli = commands.add_parser("optimal-sync", help="Run or resume synchronous capture and coordinated braking")
+    cli.add_argument("--settings", type=Path, default=CONFIG / "optimal_sync_detumbling.json")
+    cli.add_argument("--nominal-only", action="store_true", help="Skip the paired public delay case")
     args = parser.parse_args()
     if args.command == "fusion":
         from .fusion_run import run_nominal
         directory = ROOT / "output/dual_capture_fusion" if args.study == DEFAULT_STUDY else args.study
         run_nominal(directory.resolve(), args.settings, args.id)
+        return
+    if args.command == "optimal-sync":
+        from .optimal_run import OUTPUT, run_study
+        directory = OUTPUT if args.study == DEFAULT_STUDY else args.study
+        run_study(directory.resolve(), args.settings, nominal_only=args.nominal_only)
         return
     if getattr(args, "resume", None) is not None:
         args.study = args.resume

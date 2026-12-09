@@ -38,6 +38,7 @@ clearance_margin_m capture_si actual_confirmation_ready power_left_W power_right
 latch_requested latch_approved latch_applied arm_shape_angle_actual_rad arm_shape_reference_rad
 shape_mode shape_rank shape_singular_values shape_scale shape_task_residual_m_s shape_primary_residual_m_s
 shape_weld_residual_si shape_ref_rate_rad_s shape_tracking_error_rad P_W H_C_W H_group_C_W
+projected_task_residual_m_s projected_weld_twist_si
 H_group_spin_W H_group_orbital_C_W K_total_J K_relative_J decomposition_residual_J T_BT v_rel_B
 w_rel_B v_naive_B corotation_B_residual_W corotation_T_residual_W twist_B_W twist_T_W
 I_locked_W omega_locked_W sensor_ideal_pose sensor_ideal_velocity
@@ -402,7 +403,11 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
         from .fusion import FusionAdapter
         config.update(first_port=None, stagger_s=0., alignment_s=fusion.alignment_s,
                       approach_s=fusion.approach_s, fusion=asdict(fusion))
-        adapter = FusionAdapter(plan, config, fusion)
+        if "shape_offsets_rad" in config["fusion"]:
+            from .synchronized import OptimalAdapter
+            adapter = OptimalAdapter(plan, config, fusion)
+        else:
+            adapter = FusionAdapter(plan, config, fusion)
     directory = Path(directory)
     result_data = dict(id=budget["id"], input_sha256=identity, case=case, horizon=horizon, plan=plan.as_dict(),
                        effective_config_sha256=digest(config), status="INFRA_INTERRUPTED", physical_pass=False)
@@ -486,7 +491,8 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
                     result_data["shape"][label][key] = None if not len(valid) else float(np.max(valid))
     except Exception as exc:
         import traceback
-        result_data.update(error=repr(exc), exception_traceback=traceback.format_exc())
+        result_data.update(status="INFRA_INTERRUPTED", physical_pass=False, error=repr(exc),
+                           exception_traceback=traceback.format_exc())
     total_s = perf_counter() - started
     result_data.update(steps=steps, timing=dict(
         total_s=total_s, initialization_s=init_s, integration_s=integration_s, journal_s=journal_s,

@@ -126,8 +126,9 @@ class FusionApproach(HomeApproachController):
         Z = right[rank:].T
 
         angles, shape_J = self.arm_angles.kinematics(data)
-        shape_error = wrap_angle(self.arm_angles.geometry_reference - angles)
-        shape_rate = 2. * shape_error
+        shape_reference, feedforward = self.shape_reference(data.time)
+        shape_error = wrap_angle(shape_reference - angles)
+        shape_rate = feedforward + 2. * shape_error
         base_rows = self.plant.bv[3:]
         base_R = data.xmat[self.plant.base].reshape(3, 3)
         desired_base_rate = Rotation.from_matrix(base_R.T @ self.home_base_R).as_rotvec()
@@ -164,6 +165,9 @@ class FusionApproach(HomeApproachController):
         )
         return bounded_primary + delta
 
+    def shape_reference(self, time):
+        return self.arm_angles.geometry_reference, 0.
+
     def command(self, data, ports, loads, M, response, relative, both_since):
         self.diagnostics = {}
         command = super().command(data, ports, loads, M, response, relative, both_since)
@@ -180,17 +184,20 @@ class FusionApproach(HomeApproachController):
 
 
 class FusionAdapter(Step2Adapter):
+    approach_type = FusionApproach
+
     def __init__(self, plan, config, settings):
         super().__init__(plan, config)
         self.settings = settings
 
     def policy_factory(self, xml, home, ignored):
         settings = self.settings
+        approach_type = self.approach_type
 
         class FusionPolicy(self.policy_type):
             def __init__(self, content, joints, config):
                 super().__init__(content, joints, config)
-                self.app = FusionApproach(self.plant, config, settings)
+                self.app = approach_type(self.plant, config, settings)
 
             def latch_candidates(self, data, ports, loads):
                 ready = self.app.weld_readiness(data, ports, loads, self.capture_margins, positive_force=True)
