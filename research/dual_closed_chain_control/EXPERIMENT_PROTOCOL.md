@@ -25,3 +25,33 @@ $env:PYTHONPATH = $frozenDeps
 ## 静态压力诊断
 
 从真实双锁样本提取固定时刻的速度、构型、测量载荷和力矩。通过线性规划测量归一化内力在保持净力旋量增量为零时的实际可用区间，并核对各电机输入裕量。即将触及位置或速度限位的情形在局部安全不等式中另行测试。相关测试与完整任务通过率分别列示。
+
+## 完整复现入口
+
+以下命令在研究分支的干净工作树中使用登记编号。运行前设置同样的解释器及数值库路径。$\mathrm{spin\_axis}$ 组采用分阶段动力学复核，保留先前已经核实的抓前残差。已执行结果的逐拍索引和代码散列可在正式证据中核对。
+
+```powershell
+$studyManifest = Get-Content -Raw configs/dual_closed_chain_control/formal_suite.json | ConvertFrom-Json
+foreach ($studyCase in $studyManifest.trials) {
+    $trialId = $studyCase.id
+    & $taskPython -m v6_mujoco.dual_closed_chain_control.run trial $trialId --method $studyCase.method --case $studyCase.case
+    if ($LASTEXITCODE -ne 0) { break }
+    $replayFlags = @()
+    if ($studyCase.case -eq 'spin_axis') { $replayFlags += '--phase-audit' }
+    & $taskPython -m v6_mujoco.dual_closed_chain_control.run replay $trialId @replayFlags
+    if ($LASTEXITCODE -ne 0) { break }
+    if ($studyCase.method -ne 'D1' -and $studyCase.method -ne 'D0') {
+        & $taskPython -m v6_mujoco.dual_closed_chain_control.run prefix $trialId "F_D1_$($studyCase.case)"
+        if ($LASTEXITCODE -ne 0) { break }
+    }
+}
+& $taskPython -m v6_mujoco.dual_closed_chain_control.run prefix F_D0_nominal F_D1_nominal
+& $taskPython -m unittest discover -s tests/dual_closed_chain_control -v
+& $taskPython -m unittest discover -s tests/dual_opt_capture -v
+& $taskPython -m tools.closed_chain_control_report
+& $taskPython -m tools.closed_chain_control_figures
+```
+
+登记的完整重跑需要约 0.56 百万物理积分步。当前工作树有已结算记录，按账本的总限额计算剩余额度。独立完整复现可在从研究检查点建立的干净工作树内拥有自己的原始日志和账本。以原始 `F_` 编号启动正式套件即可由汇总脚本直接读取。在同一工作树内使用新前缀的重跑可直接查询各编号的 `result.json`、`paired_prefix.json` 和重放证据，再以清单对应编号聚合。
+
+压力补充的 `post_force_noise` 仅在公开包首次确认双锁后叠加每轴标准差为 0.004 N、0.0002 N·m 的力与力矩噪声，种子为 6713。`post_pose_delay6` 自同一边界起将位姿报告延迟 6 ms，保留采集时间戳和原采样间隔。固定输入重放和公开包重放分别核对真实物理和实际送达的测量包。

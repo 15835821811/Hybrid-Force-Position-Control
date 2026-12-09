@@ -6,7 +6,7 @@
 - 任务书 SHA-256 `eacb9c0b95b7027e020a9419ff8317f389fa73479a2b59708580720438a58048`
 - 冻结提交 `7654797f5dd051eaade6d20aebb86966914d801e`
 - 独立分支 `research/dual-arm-closed-chain-control`
-- Verification Status — IN_PROGRESS
+- 研究阶段已执行。限定范围与分阶段复核见 RESULTS.md 和 LIMITATIONS.md。
 
 | 阶段 | 交付与核验 |
 | --- | --- |
