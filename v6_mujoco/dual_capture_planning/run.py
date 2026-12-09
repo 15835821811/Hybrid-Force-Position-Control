@@ -23,6 +23,7 @@ from .trajectory import CaptureReference
 
 ROOT = physical.PROJECT_ROOT
 OUTPUT = ROOT / "output/dual_capture_planning"
+PROTOCOL = ROOT / "configs/dual_capture_planning/campaign.json"
 BASELINE = OUTPUT / "p0_reproduction"
 
 
@@ -80,7 +81,29 @@ def main():
     model.add_argument("--output", type=Path, default=BASELINE / "model_checks.json")
     ref = sub.add_parser("equivalence", help="Replay the P0 reference through the planning interface")
     ref.add_argument("--output", type=Path, default=OUTPUT / "reference_regression")
+    for name in ("nominal", "validation"):
+        campaign = sub.add_parser(name, help=f"Run the registered {name} campaign")
+        campaign.add_argument("--study", type=Path, default=OUTPUT / "campaign")
+        campaign.add_argument("--reference-check", type=Path, default=OUTPUT / "reference_regression")
+        campaign.add_argument("--config", type=Path, default=PROTOCOL)
+        campaign.add_argument("--workers", type=int, default=6, choices=range(1, 13), metavar="1–12")
     args = parser.parse_args()
+    if args.command in ("nominal", "validation"):
+        from .benchmark import Campaign
+
+        _, controller = frozen_baseline(args.baseline)
+        proof = physical.load_json(args.reference_check / "equivalence.json")
+        anchor = physical.load_json(args.reference_check / "analysis.json")
+        if proof["status"] != "PASS" or proof["raw_index_sha256"] != anchor["raw_index_sha256"]:
+            raise ValueError("Complete the independent reference equivalence first")
+        with own_file(args.study / "campaign.lock"):
+            campaign = Campaign(args.study, physical.load_json(args.config), controller,
+                                anchor, revision(), args.workers)
+            if args.command == "nominal":
+                result = campaign.nominal()
+                return 0 if all(row["repeat_pass"] for row in result["verification"].values()) else 1
+            campaign.validation()
+            return 0
     if args.command == "model-check":
         source, _ = frozen_baseline(args.baseline)
         report = check_model(source)
