@@ -1,18 +1,62 @@
-# 自由漂浮双臂同步捕获与协同消旋
+# 自由漂浮双臂闭链抓后消旋与内力协调
 
-本轮发布分支为 `codex/dual-arm-optimal-capture-detumbling`。它以最新双臂融合捕获提交 `9f3b430` 为起点，收录六维同步接近、渐进柔顺捕获、状态触发双锁及双臂末端力矩协调消旋的完整实现和验证结果。[冻结融合基线](https://github.com/15835821811/Hybrid-Force-Position-Control/tree/codex/dual-arm-force-position-shape)
+研究分支 `research/dual-arm-closed-chain-control` 从冻结的同步捕获提交 [`7654797`](https://github.com/15835821811/Hybrid-Force-Position-Control/commit/7654797f5dd051eaade6d20aebb86966914d801e) 分出。新控制器从第二锁后的第一个公开测量包起接管，以十四轴关节力矩统一协调对象共旋误差、接口内力、基座和构型，并监督相对动能耗散。闭链模型、力旋量分解、可实现空间与稳定性条件见 [研究报告](research/dual_closed_chain_control/RESEARCH_REPORT.md)。
 
-## 名义结果
+## 名义配对结果
+
+D1 为冻结的协同消旋基线，D5 为完整闭链约束控制器。两组均通过锁后 20 s 保持，含第二锁事件的 1,976 个采样点逐项一致。
+
+| 指标 | D1 | D5 |
+| --- | ---: | ---: |
+| 首次持续稳定时间（s） | 2.198 | 1.846 |
+| 锁后 2 s 剩余相对动能（nJ） | 488.27 | 24.61 |
+| 锁后首 2 s 相对动能积分（mJ·s） | 0.27235 | 0.35021 |
+| 接管后右接口载荷利用率峰值 | 0.03478 | 0.12016 |
+
+D5 相比去内力消融降低首 2 s 的实测内力 RMS 约 72.7%。相比 D1，D5 更早达到持续稳定，首 2 s 能量积分和右口峰值更高。
+
+![名义双锁后 D1、D2 和 D5 的相对动能、接口载荷及内力](research/dual_closed_chain_control/figures/post_lock_transients.png)
+
+## 压力试验与独立复核
+
+30 条正式试验中，22 条形成双锁，21 条通过全任务资格。10 条名义试验涵盖 D0–D5、三组反向消融及 D5 的 4 ms 优化更新，均通过锁后 20 s 保持。固定输入和公开包重放复现了全部 30 条结果。两条翻滚轴变体在抓前双接触样本上的广义受力残差超出原复核阈值，双锁段残差达标。
+
+双锁后位姿观测延迟 6 ms 时，D5 的末窗关节速度超过原保持门。名义 D5 整拍耗时 p95 为 4.97 ms，超过 2 ms 实时预算。
+
+[验收摘要](research/dual_closed_chain_control/RESULTS.md) · [实验数据 CSV](research/dual_closed_chain_control/evidence/formal_results.csv) · [重放与数值证据](research/dual_closed_chain_control/evidence/formal_results.json) · [积分账本](research/dual_closed_chain_control/evidence/ledger.json)
+
+## 名义工况复现
+
+在 Python 3.9 环境中，从仓库根目录运行。命令在本地生成逐拍原始轨迹和重放记录。
+
+```powershell
+python -m pip install mujoco==3.3.2 numpy==1.26.4 scipy==1.11.2 matplotlib==3.8.0 Pillow==10.2.0 PyYAML==6.0.1
+python -m v6_mujoco.dual_closed_chain_control.run trial F_D1_nominal --method D1
+python -m v6_mujoco.dual_closed_chain_control.run trial F_D5_nominal --method D5
+python -m v6_mujoco.dual_closed_chain_control.run prefix F_D5_nominal F_D1_nominal
+python -m v6_mujoco.dual_closed_chain_control.run replay F_D5_nominal
+```
+
+[完整复现协议](research/dual_closed_chain_control/EXPERIMENT_PROTOCOL.md) · [控制器源码](v6_mujoco/dual_closed_chain_control/) · [正式试验清单](configs/dual_closed_chain_control/formal_suite.json)
+
+<details>
+<summary>冻结的同步捕获与协同消旋基线</summary>
+
+## 自由漂浮双臂同步捕获与协同消旋
+
+冻结基线发布分支为 `codex/dual-arm-optimal-capture-detumbling`。它以最新双臂融合捕获提交 `9f3b430` 为起点，收录六维同步接近、渐进柔顺捕获、状态触发双锁及双臂末端力矩协调消旋的完整实现和验证结果。[冻结融合基线](https://github.com/15835821811/Hybrid-Force-Position-Control/tree/codex/dual-arm-force-position-shape)
+
+### 名义结果
 
 右口在 3.948 s 锁紧，左口在 3.950 s 锁紧，随后通过锁后 20 s 保持。同一捕获计划下，加入协同消旋后，锁后首 2 s 相对动能积分下降 **26.3%**，首次持续稳定由锁后 **4.642 s** 提前到 **2.198 s**。独立固定输入重放和公开观测重放均通过。10 ms 感知延迟配对在首锁前触发原连续接触门，失败记录随实验一并保留。
 
-## 实验材料
+### 实验材料
 
 - [完整实验报告](output/dual_opt_capture/optimal_sync_detumbling/report.md) · [三组方法对照数据](output/dual_opt_capture/optimal_sync_detumbling/comparison.json) · [独立重放](output/dual_opt_capture/optimal_sync_detumbling/independent_replay.json)
 - [完整四视角任务视频](output/dual_opt_capture/optimal_sync_detumbling/full_capture.mp4) · [八帧矩阵 PDF](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_event_matrix.pdf) · [八帧矩阵 PNG](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_event_matrix.png)
 - [末端位姿误差](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_end_effector_pose_error.pdf) · [基座偏移](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_base_displacement.pdf) · [双臂关节位置与速度](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_joint_kinematics.pdf) · [关节角加速度与电机力矩](output/dual_opt_capture/optimal_sync_detumbling/figures/capture_joint_acceleration_and_torque.pdf)
 
-## 复现
+### 复现
 
 在仓库根目录运行。实测环境为 Python 3.9、MuJoCo 3.3.2、NumPy 1.26.4 和 SciPy 1.11.2。生成视频需要 FFmpeg 和 FFprobe。视频和逐拍轨迹由 Git LFS 管理。[启动配置](configs/dual_opt_capture/optimal_sync_detumbling.json) · [模块说明](v6_mujoco/dual_opt_capture/README.md)
 
@@ -21,6 +65,8 @@ python -m v6_mujoco.dual_opt_capture.run optimal-sync
 python -m tools.optimal_sync_detumbling_figures
 python -m tools.optimal_sync_capture_media
 ```
+
+</details>
 
 <details>
 <summary>历史实验与原 Flexiv Rizon 4s 仿真环境说明</summary>

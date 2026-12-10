@@ -59,7 +59,7 @@ $$w_o=D_o G_s x,\qquad w_{\rm int}=DNN^T x,\qquad w_{\rm mot}=D G_s^+D_o^{-1}w_o
 | 重构净力旋量的虚功误差 | 1.11×10⁻¹⁶ |
 | 归一化运动与内力投影内积 | 1.57×10⁻¹⁸ |
 
-完整奇异谱、零空间和原生读回见 [D1 动力学证据](../../output/dual_closed_chain_control/dynamics_D1_nominal.json)。各分量保留其动力学原始 SI 单位。条件数比较使用文中尺度。
+完整奇异谱、零空间和原生读回见 [D1 动力学证据](evidence/dynamics_D1_nominal.json)。各分量保留其动力学原始 SI 单位。条件数比较使用文中尺度。
 
 ## 约束秩和同时跟踪
 

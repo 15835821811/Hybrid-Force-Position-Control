@@ -13,7 +13,7 @@
 | 回归 | 冻结捕获 12 项，新增闭链控制 10 项，通过 |
 | 物理积分账本 | 765,745 / 1,000,000 步，93 条结算记录。其中正式任务 279,242 步，正式重放 318,984 步，基线复现及开发试验 167,519 步 |
 
-[完整数据](evidence/formal_results.json) · [指标 CSV](evidence/formal_results.csv) · [动力学与可行域证据](evidence/) · [物理积分账本](../../output/dual_closed_chain_control/ledger.json)
+[完整数据](evidence/formal_results.json) · [指标 CSV](evidence/formal_results.csv) · [动力学与可行域证据](evidence/) · [物理积分账本](evidence/ledger.json)
 
 名义工况从真实右锁 3.948 s、左锁 3.950 s 起配对。D5 相对 D1 的首次持续稳定提前 0.352 s，锁后 2 s 剩余相对动能低 95.0%，首 2 s 积分高 28.6%，右口接管后峰值由 0.03478 增至 0.12016。D5 相对去内力消融，将首 2 s 的实测内力 RMS 降低 72.7%。六维定净力旋量内力方向通过理想及软焊局部分析，可用幅度受硬约束截断。
 
