@@ -6,15 +6,15 @@
 
 综合代价 `J_co` 同时计入捕获前基座扰动、接口峰值载荷、法向冲量及锁后 2 s 相对动能积分。P0 使用固定规划，P1 仅优化臂形，P2 仅优化时序，P3 联合优化，P3_no_post 采用抓前目标从同一候选池选优。
 
-| 场景 | P0 | P1 | P2 | P3 | P3_no_post |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| S1 名义翻滚 | 0.9485 | 0.8365 | 0.6336 | **0.6187** | 0.6187 |
-| S2 斜轴翻滚 | 8.6455 | 2.1623 | 0.8647 | **0.7676** | 0.7676 |
-| S3 高转速翻滚 | 4.1827 | 2.4456 | 1.1455 | **0.9868** | 1.2133 |
+| 场景 | P0 | P1 | P2 | P3 | P3_no_post | P3 相对 P0 降幅 | P3 相对最佳单项降幅 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| S1 名义翻滚 | 0.9485 | 0.8365 | 0.6336 | **0.6187** | 0.6187 | 34.77% | 2.35% |
+| S2 斜轴翻滚 | 8.6455 | 2.1623 | 0.8647 | **0.7676** | 0.7676 | 91.12% | 11.23% |
+| S3 高转速翻滚 | 4.1827 | 2.4456 | 1.1455 | **0.9868** | 1.2133 | 76.41% | 13.85% |
 
-- 三个场景的 P3 实测代价均低于两种单项规划结果，交互收益均为负。S2 的捕获载荷和冲量下降，同时基座角速度 RMS 和抓后动能积分上升。
+- P3 在三种工况的有限候选搜索中均取得最低实测综合代价，同时低于 P0、P1 和 P2。S1 相对最佳单项的降幅为 2.35%，低于登记的 5% 工程阈值。S2 的捕获载荷和冲量下降，同时基座角速度 RMS 和抓后动能积分上升。
 - S1、S2 的 P3 和 P3_no_post 选中同一条轨迹。在 S3，高转速工况的两条方案均通过独立重放。P3 的抓后动能积分下降 **58.0%**，锁后稳定提前 **0.416 s**，左口峰值载荷利用率由 0.107 增至 0.230。
-- 七条关键轨迹中五条通过独立核验。S1 和 S3 的 P0 各有一拍锁前接触的广义受力平衡残差超过原门限。涉及这两条基线的综合科学判定为 `INCONCLUSIVE`。累计物理积分 **1,451,438 步**。 [资格结果](output/dual_opt_capture_stage1_codesign/qualification.json) · [受力残差诊断](output/dual_opt_capture_stage1_codesign/balance_diagnostic.json)
+- 七条关键轨迹中五条通过独立核验。S1、S3 的 P0 各有一拍锁前接触的广义受力平衡残差超过原门限。定点复算定位到 Newton 求解的停止容差。两条 P0 的独立资格仍按冻结门限判定。冻结实验账本共记录 **1,451,438 步**。 [资格结果](output/dual_opt_capture_stage1_codesign/qualification.json) · [P0 定点数值证据](output/dual_opt_capture_stage1_codesign/p0_solver_consistency.json)
 
 [完整实验报告](output/dual_opt_capture_stage1_codesign/report.md) · [冻结实验契约](output/dual_opt_capture_stage1_codesign/EXPERIMENT_PLAN.md) · [正式对照](output/dual_opt_capture_stage1_codesign/comparison_p0_p3.json) · [候选账本](output/dual_opt_capture_stage1_codesign/run_ledger.json) · [独立重放](output/dual_opt_capture_stage1_codesign/replay_audit.json)
 
@@ -41,6 +41,7 @@ S3 的 P3 轨迹覆盖任务起点至 **24.952 s**，末端误差使用各自随
 git lfs pull
 python -m tools.stage1_science_figures
 python -m tools.stage1_media
+python -m tools.stage1_p0_solver_check
 ~~~
 
 从代码提交 `1403b67` 建立干净工作树可重新运行 Stage 1 实验。缓存结果及候选将写入该工作树的实验目录。

@@ -148,12 +148,17 @@ def comparison(results, target):
             plane.legend(handles, labels, frameon=False, fontsize=7, ncols=2)
 
         data.axis("off")
-        row_labels = ["Pre-capture objective", *[label for label, _, _ in METRIC_TABLE], "Interaction gain"]
+        row_labels = ["Pre-capture objective", *[label for label, _, _ in METRIC_TABLE], "P3 vs best single"]
         raw_cells = [[f"{methods[m]['objective']['J_pre']:.3f}" if methods[m] else "—" for m in METHODS]]
         raw_cells += [[f"{methods[m]['stage1_metrics']['raw'][metric] * factor:.3g}" if methods[m] else "—"
                        for m in METHODS] for _, metric, factor in METRIC_TABLE]
-        interaction = result["science"]["interaction_gain"]
-        raw_cells.append(["", "", "", "—" if interaction is None else f"{interaction:+.3f}", ""])
+        p1, p2, p3 = [methods[name] for name in ("P1", "P2", "P3")]
+        gain = None
+        if p1 and p2 and p3:
+            best_single = min(p1["objective"]["J_co"], p2["objective"]["J_co"])
+            if best_single > 0.:
+                gain = 1. - p3["objective"]["J_co"] / best_single
+        raw_cells.append(["", "", "", "—" if gain is None else f"{gain:.2%}", ""])
         widths = [.28, .136, .136, .136, .136, .176]
         table = data.table(cellText=[[label, *values] for label, values in zip(row_labels, raw_cells)],
                            colLabels=["Metric", *[DISPLAY[m] for m in METHODS]], cellLoc="center",

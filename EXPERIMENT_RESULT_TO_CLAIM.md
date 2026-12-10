@@ -41,3 +41,11 @@
 [PAPER CLAIM AUDIT: WARN]：现有审计属于历史 N209 稿件，不是本轮 S03 的完整论文数字审计。正式论文写作不能据此自动获得审计通过。
 
 审查痕迹：`paper/review-traces/experiment-result-to-claim/2026-10-10_run01/` 与 `2026-10-10_run02/`。原始发现与修正回执分别保存，不覆盖原审查。双重放和媒体的最终交付状态以 `qualification.json`、`completion_audit.json` 及审查追加确认文件为准。
+
+## Stage 1 Dual-Arm Co-Design
+
+- **实验来源**见 [正式对照](output/dual_opt_capture_stage1_codesign/comparison_p0_p3.json) 和 [全任务资格](output/dual_opt_capture_stage1_codesign/qualification.json)。
+- **判定**为 yes，高置信度，适用于已测三工况及有限候选池。P3 相对最佳单项的实测综合代价分别下降 2.35%、11.23%、13.85%。S1 的增量低于冻结工程判据 5%。超加性仅在报告附录分析。
+- **抓后目标**在 S3 获得独立重放支撑的增量证据。相对 P3_no_post，P3 的动能积分下降 58.01%，锁后稳定提前 0.416 s，同时左口峰值利用率上升。S1、S2 各自选中同一轨迹。
+- **证据范围**为 15/15 正式全任务通过与 5/7 独立核验通过。两条 P0 的单拍超差已定位到 Newton 早停，冻结独立资格仍为 FAIL。定点追加核查按原归档固定输入复原求解器状态。 [定点数值证据](output/dual_opt_capture_stage1_codesign/p0_solver_consistency.json)
+- **后续使用**以成对实测降幅支撑增量价值，以 S3 的配对重放支撑抓后目标收益。独立核验及工程权衡沿用原档案。 [独立审阅](paper/review-traces/experiment-result-to-claim/2026-12-10_run01/response.md) · [证据交接](paper/review-traces/experiment-result-to-claim/2026-12-10_run01/handoff.md)

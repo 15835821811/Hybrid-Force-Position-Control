@@ -75,11 +75,11 @@ def format_value(value, decimals=3):
     return "—" if value is None else f"{value:.{decimals}f}"
 
 
-def gain_pct(reference, candidate, key):
+def gain_pct(reference, candidate, key, digits=1):
     if not reference or not candidate:
         return "—"
     a = reference["objective"][key]
-    return "—" if abs(a) < 1e-6 else f"{100. * (a - candidate['objective'][key]) / abs(a):+.1f}%"
+    return "—" if abs(a) < 1e-6 else f"{100. * (a - candidate['objective'][key]) / abs(a):+.{digits}f}%"
 
 
 def source_record(row):
@@ -194,10 +194,21 @@ def science_report(results, states, probe, ledger, replays, balance_diagnostics,
     scenes = states["scenarios"]
     status = states["execution_status"]
     baseline = states["baseline_consistency"]
-    summary = ", ".join(f"{name[:2]} {scene['scientific_status']}" for name, scene in scenes.items())
+    methods_by_scene = [result["methods"] for result in results.values()]
+    joint_wins = sum(
+        all(methods[name] and methods[name]["status"] == FULL for name in ("P0", "P1", "P2", "P3"))
+        and all(methods["P3"]["objective"]["J_co"] < methods[name]["objective"]["J_co"]
+                for name in ("P0", "P1", "P2"))
+        for methods in methods_by_scene
+    )
+    full_tasks = sum(row is not None and row["status"] == FULL for ms in methods_by_scene for row in ms.values())
+    task_count = sum(len(ms) for ms in methods_by_scene)
+    solver_path = OUTPUT / "p0_solver_consistency.json"
+    solver_check = physical.load_json(solver_path) if solver_path.is_file() else None
     lines = [
         "# 自由漂浮双臂空间机器人的 Stage 1 联合规划实验", "",
-        f"执行状态为 **{status}**。三个场景的科学判定为 **{summary}**。",
+        f"执行状态为 **{status}**。P3 在 **{joint_wins}/{len(results)} 个工况**中取得最低实测综合代价，"
+        f"**{full_tasks}/{task_count} 组**通过全任务安全与 20 s 保持资格。",
         "以下结果来自固定控制律下的 MuJoCo 闭环轨迹。阶段结论限定于登记的初态、规划域及有限候选池。",
         "全部全任务轨迹的四视角 MP4、八帧矩阵和末端、基座、关节曲线见 [全任务可视化](visualizations/index.md)。",
         "", "## 1. 研究问题", "",
@@ -265,15 +276,16 @@ def science_report(results, states, probe, ledger, replays, balance_diagnostics,
                          f"{stat['lock_s'][0]:.3f} | {stat['lock_s'][1]:.3f} | "
                          f"{1e3 * stat['raw']['E_integral_Js']:.5f} | {format_value(stat['stable_after_lock2_s'])} | "
                          f"{format_value(stat['stable_from_start_s'])} |")
-    lines += ["", "| 场景 | 仅臂形改善 J_co | 仅时序改善 J_co | 联合改善 J_co | 交互收益 | 共同完整可行候选 |",
-              "|---|---:|---:|---:|---:|---:|"]
-    for scene, result in results.items():
-        methods = result["methods"]
-        baseline = methods["P0"]
-        gains = [gain_pct(baseline, methods[m], "J_co") for m in ("P1", "P2", "P3")]
-        interaction = format_value(result["science"]["interaction_gain"], 5)
-        full_count = sum(r["status"] == FULL for r in result["same_pool"]["full"])
-        lines.append(f"| {scene[:2]} | {' | '.join(gains)} | {interaction} | {full_count} |")
+    lines += ["", "下表按全任务可行解的成对 J_co 降幅评价实测收益。",
+              "", "| 场景 | P1 相对 P0 | P2 相对 P0 | P3 相对 P0 | P3 相对 P1 | P3 相对 P2 | P3 相对最佳单项 |",
+              "|---|---:|---:|---:|---:|---:|---:|"]
+    for scene, methods in zip(results, methods_by_scene):
+        p0, p1, p2, p3, _ = [methods[m] for m in METHODS]
+        singles = [row for row in (p1, p2) if row is not None]
+        best_single = min(singles, key=lambda row: row["objective"]["J_co"]) if len(singles) == 2 else None
+        pairs = [(p0, p1), (p0, p2), (p0, p3), (p1, p3), (p2, p3), (best_single, p3)]
+        gains = [gain_pct(a, b, "J_co", 2) for a, b in pairs]
+        lines.append(f"| {scene[:2]} | {' | '.join(gains)} |")
     lines += ["", "P3 的低维继承候选及实际追加积分成本记在 [正式对照](comparison_p0_p3.json) 与账本。",
               "", "## 8. 规划目标消融", "",
               "| 场景 | 轨迹相同 | P3 代价改善 | P3 动能积分改善 | P3 锁后稳定提前（s） | P3 全程稳定提前（s） | 联动状态 |",
@@ -326,17 +338,41 @@ def science_report(results, states, probe, ledger, replays, balance_diagnostics,
                   "重构广义约束力与 MuJoCo 原生结果一致，原生约束方程复现了同一残差。",
                   "广义受力超差导致两条 P0 未取得完整独立资格。公开观测重放通过。"
                   "残差门限沿用原裁判。完整信息见 [超差采样点证据](balance_diagnostic.json)。"]
+    if solver_check:
+        lines += ["", "### 两条 P0 的定点求解器核查", "",
+                  f"每次核查仅重放两条固定输入前缀，共 {solver_check['integrated_prefix_steps']:,} 步。"
+                  "复原原生热启动状态后，两处超差及归档关节加速度、接口力旋量均精确复现。",
+                  "两条记录的 Newton 求解停止时，代价改善量均小于登记容差 1e-10，梯度统计量均高于该容差。"
+                  "在相同的时刻、状态、控制和热启动下，把单次求解的停止容差收紧至 1e-12，"
+                  "两处各多迭代一次，受力残差降至浮点舍入量级。"
+                  "停止判据见 [MuJoCo 3.3.2 求解器文档](https://mujoco.readthedocs.io/en/3.3.2/XMLreference.html#option-tolerance)。",
+                  "", "| 轨迹 | 时刻（s） | 冻结求解残差 | 停止时的代价改善量 | 定点收紧后的残差 |",
+                  "|---|---:|---:|---:|---:|"]
+        for identifier, case in solver_check["cases"].items():
+            original, tighter = [case[key] for key in ("registered_warm_start", "tighter_warm_start")]
+            lines.append(f"| {identifier} | {case['time_s']:.3f} | "
+                         f"{original['max_generalized_force_residual']:.3e} | {original['last_solver_improvement']:.3e} | "
+                         f"{tighter['max_generalized_force_residual']:.3e} |")
+        lines += ["", "收紧容差也改变了关节加速度和接口力旋量。定点结果用于定位超差机制，"
+                  "两条 P0 的正式独立重放仍按冻结判据保留 FAIL。"
+                  "单次求解及归档差值见 [P0 定点数值证据](p0_solver_consistency.json)。"]
     lines += [
               "净角冲量采用 2 ms 逐拍载荷的梯形积分。资格文件同时记录该估计与目标绕世界原点的实测角动量变化之差。",
               "完整资格使用第二锁后 18–20 s 窗口。实际约束、约束残差及重放哈希见 "
               "[资格结果](qualification.json) 和 [独立重放](replay_audit.json)。", "",
-              "## 10. 科学结论与适用边界", ""]
+              "## 10. 联合规划的实测收益与适用范围", "",
+              "在约束与目标一致且固定规划可行时，理论决策域满足 "
+              "$\\mathcal F_0\\subseteq\\mathcal F_1\\subseteq\\mathcal F_3$ 和 "
+              "$\\mathcal F_0\\subseteq\\mathcal F_2\\subseteq\\mathcal F_3$。"
+              "这给出全局最优值的非严格排序 "
+              "$J_{P3}^\\star\\leq\\min(J_{P1}^\\star,J_{P2}^\\star)\\leq J_{P0}$。"
+              "下述降幅均来自有限候选搜索中的实测全任务可行解。", ""]
+    engineering_threshold = physical.load_json(OUTPUT / "contract.json")["improvement_threshold"]
     for scene, result in results.items():
         by_method, science = result["methods"], result["science"]
         temp = scene[:2]
         p0, p1, p2, p3, no_post = [by_method[m] for m in METHODS]
         shape, timing = [gain_pct(p0, m, "J_co") for m in (p1, p2)]
-        interaction = format_value(science["interaction_gain"], 5)
         lines += [f"### {scene}", "",
                   f"**Q1 · 单独作用。** {temp} 的 P1 和 P2 相对 P0 的综合改善分别为 {shape} 和 {timing}。"]
         for method, chosen in (("P1", p1), ("P2", p2)):
@@ -348,12 +384,15 @@ def science_report(results, states, probe, ledger, replays, balance_diagnostics,
                 lines.append(f"{method} 相对 P0 的基座角速度 RMS 变化为 {omega:+.3f} mrad/s，"
                              f"最大单口载荷利用率变化 {load:+.4f}，两口冲量总和变化 {impulse:+.4f} mN s。")
         if p3 and p1 and p2:
-            low = min(p1["objective"]["J_co"], p2["objective"]["J_co"])
-            combined = p3["objective"]["J_co"]
-            lines += [f"**Q2 · 联合收益。** P3 为 {combined:.4f}，最低独立优化代价为 {low:.4f}，"
-                      f"交互收益为 {interaction}。"]
+            best_single = min((p1, p2), key=lambda row: row["objective"]["J_co"])
+            p1_gain, p2_gain, best_gain = [gain_pct(row, p3, "J_co", 2) for row in (p1, p2, best_single)]
+            lines += [f"**Q2 · 联合收益。** P3 相对 P1 与 P2 的实测降幅分别为 {p1_gain} 和 {p2_gain}，"
+                      f"相对最佳单项的降幅为 {best_gain}。"]
+            observed_gain = 1. - p3["objective"]["J_co"] / best_single["objective"]["J_co"]
+            if 0. < observed_gain < engineering_threshold:
+                lines.append(f"该降幅低于冻结的 {engineering_threshold:.0%} 工程改善阈值。")
         else:
-            lines += [f"**Q2 · 联合收益。** {temp} 的部分方法没有完整可行结果，交互收益为 {interaction}。"]
+            lines += [f"**Q2 · 联合收益。** {temp} 的部分单项或联合方法没有完整可行结果。"]
         if p3 and p0:
             a, b = (r["stage1_metrics"] for r in (p0, p3))
             da, db = [max(r["lock_s"]) for r in (a, b)]
@@ -383,10 +422,26 @@ def science_report(results, states, probe, ledger, replays, balance_diagnostics,
                      "stable_from_start_s": "全程稳定时间"}
             comparison = "，".join(f"相对 {m} 的{'、'.join(names[k] for k in metrics)}" for m, metrics in losses.items())
             lines.append(f"工程权衡涉及{comparison}。")
-        lines += [f"科学判定 **{scenes[scene]['scientific_status']}**，"
-                  f"抓后耦合判定 **{scenes[scene]['detumbling_linkage_status']}**。", ""]
-    lines += ["这些数据支持对三个代表性工况的机制比较。候选覆盖、有限采样与相近的可行代价决定了结论边界。",
+        lines += [f"冻结的综合证据标签为 **{scenes[scene]['scientific_status']}**，"
+                  f"抓后耦合判定为 **{scenes[scene]['detumbling_linkage_status']}**。", ""]
+    lines += ["这些数据支持对三个代表性工况的机制比较。候选覆盖、工程阈值与独立核验范围限定了结论边界。",
               "锁紧后的共同惯性转动和相对于闭链共旋状态的消旋分别记录，动量漂移按原守恒判据验收。",
+              "", "## 补充分析 · 超加性", "",
+              "交互收益 $I=J_{P1}+J_{P2}-J_{P0}-J_{P3}$ 描述联合收益能否超过两项单独收益之和。"
+              "联合优化的实际价值按完整可行解的成对综合代价降幅评价。由于综合代价下界为零，"
+              "$I$ 的上界为 $J_{P1}+J_{P2}-J_{P0}$。",
+              "", "| 场景 | 归档交互收益 | J_P3 为零时的交互收益上界 |",
+              "|---|---:|---:|"]
+    for scene, result in results.items():
+        p0, p1, p2 = [result["methods"][name] for name in ("P0", "P1", "P2")]
+        bound = None
+        if p0 and p1 and p2:
+            j0, j1, j2 = (row["objective"]["J_co"] for row in (p0, p1, p2))
+            bound = j1 + j2 - j0
+        interaction = result["science"]["interaction_gain"]
+        lines.append(f"| {scene[:2]} | {format_value(interaction, 5)} | {format_value(bound, 5)} |")
+    lines += ["", "S2 两项单独降幅合计约 165%，超过非负代价可取得的最大降幅 100%。"
+              "完整交互收益原值见 [正式对照](comparison_p0_p3.json)。",
               "", "## 交付索引", ""]
     for stem, label in zip(STEMS, FIGURE_TITLES):
         if (OUTPUT / "figures" / (stem + ".png")).exists():
