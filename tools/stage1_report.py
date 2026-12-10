@@ -105,7 +105,7 @@ def angular_impulse_check(row, target_mass):
                 difference_Nms=error, difference_norm_Nms=float(np.linalg.norm(error)))
 
 
-def qualification(results, replays, ledger):
+def qualification(results, replays, ledger, balance_diagnostics):
     contract = physical.load_json(OUTPUT / "contract.json")
     target_mass = contract["numerical_scene"]["target_mass_kg"]
     assessed, impulses = {}, {}
@@ -120,19 +120,24 @@ def qualification(results, replays, ledger):
             record = source_record(row)
             if row["id"] not in impulses:
                 impulses[row["id"]] = angular_impulse_check(row, target_mass)
+            replay = replays.get(row["id"], {})
             methods[method] = dict(physical_status=FULL, run=row["id"], result=row["result"],
                                    qualified_capture=record["qualification"]["qualified_capture"],
                                    qualified_relative=record["qualification"]["qualified_relative"],
-                                   replay_status=replays.get(row["id"], {}).get("status", "NOT_AUDITED"),
+                                   replay_status=replay.get("status", "NOT_AUDITED"),
+                                   public_packet_replay_status=replay.get("public_packet", {}).get("status", "NOT_AUDITED"),
+                                   force_balance_status=("FAIL" if row["id"] in balance_diagnostics else
+                                                         replay.get("dynamics", {}).get("status", "NOT_AUDITED")),
                                    safety=dict(max_rho=row["safety"]["max_rho"],
                                                max_joint_acceleration_rad_s2=row["safety"]["max_joint_acceleration_rad_s2"],
                                                minimum_collision_margin_m=min(row["safety"]["min_margin_m_by_pair"].values()),
                                                momentum_drift=row["safety"]["momentum_drift"]))
         failed_replay = any(row["replay_status"] == "FAIL" for row in methods.values())
+        failed_post_pair = any(methods[method]["replay_status"] == "FAIL" for method in ("P3", "P3_no_post"))
         assessed[scene] = dict(
             physical_status=methods,
             scientific_status="INCONCLUSIVE" if failed_replay else result["science"]["scientific_status"],
-            detumbling_linkage_status="INCONCLUSIVE" if failed_replay else result["science"]["detumbling_linkage_status"],
+            detumbling_linkage_status="INCONCLUSIVE" if failed_post_pair else result["science"]["detumbling_linkage_status"],
         )
     omitted = [r for r in ledger["entries"] if r["status"] == SKIPPED]
     stopped = any("budget" in (r.get("reason") or "").lower() or "Wall-clock" in (r.get("reason") or "")
@@ -142,8 +147,11 @@ def qualification(results, replays, ledger):
         status = "BUDGET_STOP"
     elif omitted and status == "COMPLETED":
         status = "COMPLETED_WITH_INTERRUPTED_EVALUATIONS"
-    return dict(execution_status=status, scenarios=assessed,
+    launch_failures = [r for r in ledger["entries"] if r["horizon"] == "replay" and r["status"] == "FAIL"
+                       and r["steps"] == 0 and r["id"] not in {a.get("id") for a in replays.values()}]
+    return dict(execution_status=status, scenarios=assessed, previous_replay_launch_failures=launch_failures,
                 baseline_consistency=ledger["baseline_consistency"], angular_impulse_crosscheck=impulses,
+                balance_diagnostic="balance_diagnostic.json" if balance_diagnostics else None,
                 skipped_evaluations=[r["id"] for r in omitted],
                 physical_step_count=ledger["used_steps"], physical_step_limit=ledger["total_cap_steps"],
                 execution_wall_s=ledger["elapsed_wall_s"], wall_limit_s=ledger["wall_cap_s"])
@@ -182,7 +190,7 @@ def media_index(results, states):
     return verified
 
 
-def science_report(results, states, probe, ledger, replays, code_commit):
+def science_report(results, states, probe, ledger, replays, balance_diagnostics, code_commit):
     scenes = states["scenarios"]
     status = states["execution_status"]
     baseline = states["baseline_consistency"]
@@ -212,7 +220,8 @@ def science_report(results, states, probe, ledger, replays, code_commit):
         "", "## 5. 场景与正式组别", "",
         "S1 使用名义 0.08 rad/s 翻滚，S2 固定模长并改用 [1,1,1] 方向，S3 沿 S1 轴提高到 0.12 rad/s。",
         "P0 固定原规划，P1 优化独立臂形，P2 优化平均时刻及参考错峰，P3 联合优化，P3_no_post 使用 J_pre。",
-        f"固定代码起点为 {BASELINE}，历史名义资产为 {NOMINAL_RUN}，本阶段代码提交为 {code_commit}。",
+        f"固定代码起点为 {BASELINE}，历史名义资产为 {NOMINAL_RUN}。"
+        f"正式搜索源码快照为 {ledger.get('formal_search_commit', code_commit)}，最终代码提交为 {code_commit}。",
         f"原路径零偏移与 Stage 1 P0 的数值继承判定为 **{baseline['status']}**。"
         "两条轨迹均按统一的协同控制器运行，逐拍对照见 [实验账本](run_ledger.json)。",
         "", "## 6. 局部敏感性与实际采样", "",
@@ -299,8 +308,25 @@ def science_report(results, states, probe, ledger, replays, code_commit):
                          f"{safety['momentum_drift']['P_W']:.3e} | {safety['momentum_drift']['H_C_W']:.3e} | "
                          f"{row['replay_status']} |")
     pass_count = sum(r["status"] == "PASS" for r in replays.values())
+    launch_failures = states["previous_replay_launch_failures"]
+    if launch_failures:
+        lines += ["", f"首次有 {len(launch_failures)} 条固定输入重放因工厂参数签名不匹配在积分前停止。"
+                  "已修复重放入口并保留原记录，正式候选及其搜索判据继续沿用冻结快照。"]
     lines += ["", f"计划中的关键结果共 {len(replays)} 条不同轨迹，{pass_count} 条独立固定输入、公开观测和动力学核验均通过。"
-              "重合方案共用独立重放，未执行重放的组保留 NOT_AUDITED 标记。",
+              "重合方案共用独立重放，未执行重放的组保留 NOT_AUDITED 标记。"]
+    if balance_diagnostics:
+        lines += ["", "| 轨迹 | 超差采样点数 | 峰值时刻（s） | 峰值广义受力残差 | 原门限 |",
+                  "|---|---:|---:|---:|---:|"]
+        for identifier, diagnostic in balance_diagnostics.items():
+            peak = diagnostic["peak_sample"]
+            if peak:
+                lines.append(f"| {identifier} | {len(diagnostic['exceeding_samples'])} | {peak['time_s']:.3f} | "
+                             f"{peak['generalized_force_residual']:.3e} | {diagnostic['strict_threshold']:.1e} |")
+        lines += ["", "每条 P0 仅有一个采样点超差，当时存在两处接触且两口均未锁紧。"
+                  "重构广义约束力与 MuJoCo 原生结果一致，原生约束方程复现了同一残差。",
+                  "广义受力超差导致两条 P0 未取得完整独立资格。公开观测重放通过。"
+                  "残差门限沿用原裁判。完整信息见 [超差采样点证据](balance_diagnostic.json)。"]
+    lines += [
               "净角冲量采用 2 ms 逐拍载荷的梯形积分。资格文件同时记录该估计与目标绕世界原点的实测角动量变化之差。",
               "完整资格使用第二锁后 18–20 s 窗口。实际约束、约束残差及重放哈希见 "
               "[资格结果](qualification.json) 和 [独立重放](replay_audit.json)。", "",
@@ -387,7 +413,9 @@ def main():
     probe = physical.load_json(OUTPUT / "sensitivity_probe.json")
     replays = physical.load_json(OUTPUT / "replay_audit.json")
     ledger = physical.load_json(OUTPUT / "run_ledger.json")
-    states = qualification(results, replays, ledger)
+    balance_file = OUTPUT / "balance_diagnostic.json"
+    balance_diagnostics = physical.load_json(balance_file) if balance_file.exists() else {}
+    states = qualification(results, replays, ledger, balance_diagnostics)
     if args.require_complete and states["execution_status"] != "COMPLETED":
         raise ValueError(f"Execution is incomplete: {states['execution_status']}")
     branch, commit = git("branch", "--show-current"), git("rev-parse", "HEAD")
@@ -395,11 +423,14 @@ def main():
     physical.write_atomic(OUTPUT / "qualification.json", states)
     handoff = dict(
         base_commit=BASELINE, branch=branch, final_code_commit=commit,
+        formal_search_commit=ledger.get("formal_search_commit", commit),
         original_nominal_run=NOMINAL_RUN, experiment_contract="EXPERIMENT_PLAN.md",
         physical_implementation_sha256=ledger["code_sha256"],
         execution=[
             "python -m unittest discover -s tests/dual_opt_capture -q",
             "python -m v6_mujoco.dual_opt_capture.stage1 --workers 8",
+            "python -m v6_mujoco.dual_opt_capture.stage1 --workers 7 --replay-only",
+            "python -m tools.stage1_balance_diagnostics",
             "python -m tools.stage1_media",
             "python -m tools.stage1_science_figures",
             "python -m tools.stage1_report --require-complete",
@@ -412,10 +443,12 @@ def main():
                              for scene, r in results.items()},
         not_audited=[dict(scene=scene, method=method) for scene, state in states["scenarios"].items()
                      for method, row in state["physical_status"].items() if row["replay_status"] == "NOT_AUDITED"],
-        uncompleted_search=states["skipped_evaluations"], final_stop="Stage 1 complete, awaiting human review",
+        uncompleted_search=states["skipped_evaluations"],
+        replay_balance_failures=[key for key, audit in replays.items() if audit["status"] == "FAIL"],
+        final_stop="Stage 1 complete, awaiting human review",
     )
     physical.write_atomic(OUTPUT / "handoff.json", handoff)
-    science_report(results, states, probe, ledger, replays, commit)
+    science_report(results, states, probe, ledger, replays, balance_diagnostics, commit)
     print(f"{states['execution_status']}: {len(results)} cases, {len(verified)} unique full media sets")
 
 

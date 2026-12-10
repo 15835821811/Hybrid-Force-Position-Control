@@ -147,10 +147,14 @@ def replay(job):
     def no_step(*args, **kwargs):
         raise RuntimeError("Public observation replay may not integrate")
 
+    def replay_plant(content, *args, **kwargs):
+        # The adapter restores the full recorded truth configuration, including the home keyframe.
+        return adapter.truth_plant(content)
+
     evidence = dict(id=job["id"], source=result["id"], input_sha256=job["input_sha256"],
                     raw_index_sha256=result["raw_index_sha256"])
     try:
-        with patch.object(referee, "Plant", adapter.truth_plant), patch.object(physical.mujoco, "mj_step", counted_step):
+        with patch.object(referee, "Plant", replay_plant), patch.object(physical.mujoco, "mj_step", counted_step):
             fixed, dynamics = referee.fixed_input(xml, cfg, trace)
         event_fields = ("port", "time_s")
         events = [{key: e[key] for key in event_fields} for e in result["qualification"]["latches"]]
@@ -185,7 +189,7 @@ def worker(job):
 
 
 class Study:
-    def __init__(self, directory, pool, workers, inherited):
+    def __init__(self, directory, pool, workers, inherited, *, replay_only=False):
         self.directory = directory
         self.pool = pool
         self.workers = workers
@@ -196,8 +200,12 @@ class Study:
         self.code = physical.code_identity()
         if self.path.is_file():
             self.ledger = physical.load_json(self.path)
-            if self.ledger["code_sha256"] != self.code or self.ledger["environment"] != self.scene["environment"]:
-                raise ValueError("Preserved runs belong to a different physical implementation or environment")
+            if self.ledger["environment"] != self.scene["environment"]:
+                raise ValueError("Preserved runs belong to a different numerical environment")
+            if self.ledger["code_sha256"] != self.code and not replay_only:
+                raise ValueError("Preserved runs belong to a different physical implementation")
+        elif replay_only:
+            raise ValueError("Independent replay requires an existing formal study")
         else:
             self.ledger = dict(started_unix_s=time(), code_sha256=self.code, base_commit=BASELINE,
                                environment=self.scene["environment"], total_cap_steps=STEP_CAP, wall_cap_s=WALL_CAP,
@@ -240,6 +248,8 @@ class Study:
             raise ValueError(f"Result differs from the reserved physical identity: {path}")
         if row["horizon"] == "replay":
             row.update(status=result["status"], steps=result["steps"], wall_s=result["wall_s"])
+        elif row["horizon"] == "balance_diagnostic":
+            row.update(status="DIAGNOSTIC_COMPLETE", steps=result["steps"], wall_s=result["wall_s"])
         else:
             status = SHORT if row["horizon"] == "short" else FULL
             if not result["physical_pass"]:
@@ -407,18 +417,24 @@ class Study:
                     self.overlap(row, check)
         return unique(reference)
 
-    def audit(self, row):
+    def audit(self, row, *, retry_replays=False):
         source = self.path_for(row)
         result = receipt(source)
         identity = physical.digest(dict(input=result["input_sha256"], raw=result["raw_index_sha256"]))
-        prior = next((r for r in self.ledger["entries"] if r["horizon"] == "replay" and
-                      r["input_sha256"] == identity), None)
-        if prior is not None:
-            return prior, None
-        identifier = "replay_" + row["id"]
-        folder = self.directory / "replays" / row["id"]
+        prior = [r for r in self.ledger["entries"] if r["horizon"] == "replay" and r["input_sha256"] == identity]
+        if prior:
+            latest = prior[-1]
+            previous = receipt(self.path_for(latest)) if self.path_for(latest).exists() else {}
+            signature_error = "unexpected keyword argument" in previous.get("fixed_input", {}).get("error", "")
+            if not (retry_replays and len(prior) == 1 and latest["status"] == "FAIL"
+                    and latest["steps"] == 0 and signature_error):
+                return latest, None
+        suffix = f"-attempt-{len(prior) + 1:02d}" if prior else ""
+        identifier = "replay_" + row["id"] + suffix
+        folder = self.directory / "replays" / (row["id"] + suffix)
         entry = dict(id=identifier, source=row["id"], scenario=row["scenario"], role="independent_replay",
-                     horizon="replay", phase="validation", input_sha256=identity,
+                     horizon="replay", phase="validation", input_sha256=identity, replay_code_sha256=self.code,
+                     previous_attempts=[previous["result"] for previous in prior],
                      result=(folder / "result.json").relative_to(self.directory).as_posix())
         budget = self.reserve(entry, result["steps"])
         self.ledger["entries"].append(entry)
@@ -585,49 +601,60 @@ def freeze(study, probe):
     (study.directory / "EXPERIMENT_PLAN.md").write_text("\n".join(lines), encoding="utf-8")
 
 
-def run(directory, workers, preflight_only):
+def replay_selected(study, results, *, retry_replays=False):
+    study.ledger["phase"] = "replay"
+    candidates, work = {}, []
+    for scene, evidence in results.items():
+        for method in ("P0", "P3", "P3_no_post"):
+            selected = evidence["methods"][method]
+            if selected is None:
+                continue
+            candidates.setdefault(selected["id"], dict(row=selected, methods=[]))["methods"].append(
+                dict(scene=scene, method=method))
+    for group in candidates.values():
+        entry, job = study.audit(group["row"], retry_replays=retry_replays)
+        if job is not None:
+            work.append(job)
+        group["replay"] = entry
+    study.dispatch(work, "independent_replay", "Stage 1")
+    replays = {}
+    for identifier, group in candidates.items():
+        entry = group["replay"]
+        audit_path = study.path_for(entry)
+        result = receipt(audit_path) if audit_path.is_file() else dict(status="NOT_AUDITED")
+        replays[identifier] = dict(result, methods=group["methods"], result_path=entry["result"],
+                                   previous_attempts=entry.get("previous_attempts", []))
+    physical.write_atomic(study.directory / "replay_audit.json", replays)
+    study.ledger["phase"] = "complete"
+    study.save()
+
+
+def run(directory, workers, preflight_only, *, replay_only=False, formal_commit=None):
     inherited = directory / "runs/S1_P0_inherited_regression/result.json"
     with own_file(directory / "study.lock"), ProcessPoolExecutor(max_workers=workers) as pool:
-        study = Study(directory, pool, workers, inherited if inherited.exists() else None)
+        study = Study(directory, pool, workers, inherited if inherited.exists() else None, replay_only=replay_only)
         try:
-            p0, probe = study.preflight()
-            freeze(study, probe)
-            if preflight_only:
-                return
             comparison_path = directory / "comparison_p0_p3.json"
             results = physical.load_json(comparison_path) if comparison_path.exists() else {}
-            for name in SCENES:
-                if name in results:
-                    continue
-                study.ledger["phase"] = name
-                study.save()
-                base = p0 if name == SCENES[0] else study.batch(name, "P0", "post20", [NOMINAL_Z], "validation")[0]
-                results[name] = finalize_scene(study, name, base, probe)
-                physical.write_atomic(comparison_path, results)
-            study.ledger["phase"] = "replay"
-            candidates, work = {}, []
-            for scene, evidence in results.items():
-                for method in (("P0", "P3", "P3_no_post") if scene == SCENES[0] else ("P0", "P3")):
-                    selected = evidence["methods"][method]
-                    if selected is None:
+            if replay_only:
+                if set(results) != set(SCENES):
+                    raise ValueError("All three formal comparisons must exist before a replay-only retry")
+                if formal_commit is not None:
+                    study.ledger["formal_search_commit"] = formal_commit
+            else:
+                p0, probe = study.preflight()
+                freeze(study, probe)
+                if preflight_only:
+                    return
+                for name in SCENES:
+                    if name in results:
                         continue
-                    candidates.setdefault(selected["id"], dict(row=selected, methods=[]))["methods"].append(
-                        dict(scene=scene, method=method))
-            for group in candidates.values():
-                entry, job = study.audit(group["row"])
-                if job is not None:
-                    work.append(job)
-                group["replay"] = entry
-            study.dispatch(work, "independent_replay", "Stage 1")
-            replays = {}
-            for identifier, group in candidates.items():
-                entry = group["replay"]
-                audit_path = study.path_for(entry)
-                result = receipt(audit_path) if audit_path.is_file() else dict(status="NOT_AUDITED")
-                replays[identifier] = dict(result, methods=group["methods"], result_path=entry["result"])
-            physical.write_atomic(directory / "replay_audit.json", replays)
-            study.ledger["phase"] = "complete"
-            study.save()
+                    study.ledger["phase"] = name
+                    study.save()
+                    base = p0 if name == SCENES[0] else study.batch(name, "P0", "post20", [NOMINAL_Z], "validation")[0]
+                    results[name] = finalize_scene(study, name, base, probe)
+                    physical.write_atomic(comparison_path, results)
+            replay_selected(study, results, retry_replays=replay_only)
         except Exception as exc:
             study.ledger.update(phase="interrupted", error=repr(exc))
             study.save()
@@ -637,9 +664,12 @@ def run(directory, workers, preflight_only):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", default=6, type=int)
-    parser.add_argument("--preflight-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--preflight-only", action="store_true")
+    mode.add_argument("--replay-only", action="store_true", help="Audit already selected formal trajectories")
+    parser.add_argument("--formal-commit", help="Git revision that archived the completed formal search code")
     args = parser.parse_args()
-    run(OUTPUT, args.workers, args.preflight_only)
+    run(OUTPUT, args.workers, args.preflight_only, replay_only=args.replay_only, formal_commit=args.formal_commit)
 
 
 if __name__ == "__main__":
