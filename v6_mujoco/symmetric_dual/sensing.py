@@ -89,11 +89,14 @@ class Prediction:
         self.estimator = TimedEstimator(estimator) if public else None
         self.latest = None
 
+    def estimate(self, observation):
+        return self.estimator.update(observation.telemetry)
+
     def update(self, observation):
         packet = observation.telemetry
         if self.estimator is not None:
             assert observation.ideal_pose is None and observation.ideal_velocity is None
-            e = self.latest = self.estimator.update(packet)
+            e = self.latest = self.estimate(observation)
             if not e.valid:
                 return None
             target_pose = np.r_[e.p,np.roll(Rotation.from_matrix(e.R).as_quat(),1)]

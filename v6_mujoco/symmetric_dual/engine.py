@@ -45,16 +45,20 @@ def safety(observer, d, ports, loads, clearance, pads, energy, initial):
 
 
 def run(name,cfg,*,development=True,run_output=CUBE_OUT,ledger_output=OUT,registration=None,
-        minimum_end_s=0.,positive_confirmation=False,extra_record=None):
+        minimum_end_s=0.,positive_confirmation=False,extra_record=None,scene_transform=None):
     xml,manifest = load_frozen_scene()
     if "home_layout_sha256" in cfg:
         layout = HOME_OUT/"layout.json"
         assert sha(layout)==cfg["home_layout_sha256"] and sha(HOME_SCENE)==load(layout)["model_id"]
         xml = HOME_SCENE.read_bytes().decode("utf-8")
+        if scene_transform is not None:
+            xml = scene_transform(xml)
         plant = open_at_home(xml, cfg["target_linear_velocity_W_m_s"], cfg["target_omega_body_rad_s"])
         home = plant.data.qpos[plant.qj[:7]].copy()
     else:
         home = manifest["left_start_joints_rad"]
+        if scene_transform is not None:
+            xml = scene_transform(xml)
         plant = Plant(xml,home,cfg["target_omega_body_rad_s"],linear_velocity_W=cfg.get("target_linear_velocity_W_m_s"))
     m,d = plant.model,plant.data
     assert m.opt.timestep==TIMESTEP

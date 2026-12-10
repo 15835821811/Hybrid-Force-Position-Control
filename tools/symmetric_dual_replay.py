@@ -58,7 +58,7 @@ def weld_offset_couple(plant,d,weld):
     return couple
 
 
-def fixed_input(xml,cfg,trace):
+def fixed_input(xml,cfg,trace,*,require_dual_lock=True,terminal_verdict=None):
     plant = Plant(xml,cfg["home_left_joints_rad"],cfg["target_omega_body_rad_s"],
                   linear_velocity_W=cfg.get("target_linear_velocity_W_m_s"))
     m,d = plant.model,plant.data
@@ -75,6 +75,7 @@ def fixed_input(xml,cfg,trace):
     dynamics_samples = 0
     first_both = None
     events = []
+    observed_terminal_verdict = None
     for i,t in enumerate(trace["time_s"]):
         mujoco.mj_forward(m,d)
         left_acc = d.qacc[plant.vj].copy()
@@ -122,7 +123,9 @@ def fixed_input(xml,cfg,trace):
         clearance,pads = plant.clearance(d),observer.gaps(d,ports)
         verdict = safety(observer,d,ports,loads,clearance,pads,dict(P_W=P,H_C_W=H),initial)
         if verdict:
-            raise ValueError(f"Unsafe fixed input at tick {i}: {verdict}")
+            if i != len(expected) - 1 or verdict != terminal_verdict:
+                raise ValueError(f"Unsafe fixed input at tick {i}: {verdict}")
+            observed_terminal_verdict = verdict
         rows = constraint_jacobian(m,d)
         generalized = rows.T@d.efc_force
         equation = mass_matrix(m,d)@d.qacc+d.qfrc_bias-d.qfrc_passive-d.qfrc_actuator-generalized
@@ -150,13 +153,18 @@ def fixed_input(xml,cfg,trace):
         if expected[i]:
             plant.step(trace["ctrl_nm"][i])
 
-    assert len(events)==2 and dynamics_samples > 0
+    if require_dual_lock:
+        assert len(events)==2 and dynamics_samples > 0
+    if terminal_verdict is not None:
+        assert observed_terminal_verdict == terminal_verdict
     limits = np.array([1e-7,1e-7,1e-5,1e-7,1e-7,1e-10,1e-10])
     np.testing.assert_array_less(residuals,limits)
     np.testing.assert_array_less(momentum_delta,[P_DRIFT,H_DRIFT])
     fixed = dict(status="PASS",integration_steps=int(expected.sum()),terminal_time_s=float(d.time),
                  maximum_error=dict(zip(("qpos","qvel","time_s","qacc_left","qacc_right"),errors)),
                  activated_ports=events,from_registered_t0=True,terminal_command_applied=False)
+    if terminal_verdict is not None:
+        fixed["reproduced_terminal_safety_stop"] = observed_terminal_verdict
     time = trace["time_s"]
     accumulated = np.vstack((np.zeros(3),np.cumsum(.5*(right_couples[:-1]+left_couples[1:])*np.diff(time)[:,None],axis=0)))
     observed_delta = trace["H_C_W"]-trace["H_C_W"][0]

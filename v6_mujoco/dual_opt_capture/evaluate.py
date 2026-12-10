@@ -382,7 +382,8 @@ def assess_record(run_folder, trace, plant, horizon, steps, decision_times_ns):
                 shape=shape_diagnostics(trace), raw_index_sha256=q["raw_index_sha256"], raw_directory="runs/capture/raw")
 
 
-def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
+def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None,
+                       adapter_factory=None, config_overrides=None, scene_transform=None):
     """Start at the frozen keyframe. The policy factory closes only over the public config."""
     started = perf_counter()
     token, timeout_s = budget["max_steps"], budget["timeout_s"]
@@ -395,6 +396,7 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
     if sha(SCENE) != MODEL_SHA or sha(LAYOUT) != LAYOUT_SHA:
         raise ValueError("Frozen inputs changed")
     config = case_config(case, plan)
+    config.update(config_overrides or {})
     config.update(window={"short": "dual_opt_prefix", "post20": "relative20",
                           "post60": "dual_opt_long"}[horizon], post_latch_s=duration)
     if fusion is None:
@@ -408,6 +410,12 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
             adapter = OptimalAdapter(plan, config, fusion)
         else:
             adapter = FusionAdapter(plan, config, fusion)
+    if adapter_factory is not None:
+        adapter = adapter_factory(plan, config, fusion)
+    if adapter_factory is not None or config_overrides is not None or scene_transform is not None:
+        identity = digest(dict(inherited=identity, effective_config=config,
+                               scene=scene_transform(SCENE.read_text(encoding="utf-8"))
+                               if scene_transform is not None else MODEL_SHA))
     directory = Path(directory)
     result_data = dict(id=budget["id"], input_sha256=identity, case=case, horizon=horizon, plan=plan.as_dict(),
                        effective_config_sha256=digest(config), status="INFRA_INTERRUPTED", physical_pass=False)
@@ -474,7 +482,8 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
         ), patch.dict(engine.WINDOWS, windows):
             engine.run("capture", config, development=False, run_output=directory,
                        minimum_end_s=6. if horizon == "short" else 0.,
-                       positive_confirmation=True, extra_record=adapter.extra_record)
+                       positive_confirmation=True, extra_record=adapter.extra_record,
+                       scene_transform=scene_transform)
         if horizon != "short":
             times_file = run_folder / "decision_times_ns.npy"
             np.save(times_file, np.array(adapter.decision_times_ns, dtype=np.int64))

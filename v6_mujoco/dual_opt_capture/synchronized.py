@@ -78,7 +78,8 @@ class NormalCompliance:
         self.gap = self.speed = self.displacement = self.velocity = 0.
         self.release_gap = self.release_speed = self.release_displacement = 0.
 
-    def update(self, time, dt, approach_gap, approach_speed, port, contact, force, relief, sync_ready):
+    def update(self, time, dt, approach_gap, approach_speed, port, contact, force, relief, sync_ready,
+               preload_N=None):
         cfg = self.settings
         normal = port.target_R[:, 2]
         measured_gap = float(normal @ port.p_error)
@@ -91,7 +92,7 @@ class NormalCompliance:
                 self.velocity = float(np.clip(measured_speed, -cfg.normal_speed_m_s, cfg.normal_speed_m_s))
                 self.displacement = 0.
             ramp, _ = smooth_reference(time - self.contact_since, cfg.preload_ramp_s)
-            force_reference = ramp * cfg.preload_N
+            force_reference = ramp * (cfg.preload_N if preload_N is None else preload_N)
             equilibrium = ((force_reference - force - cfg.normal_stiffness_N_m * self.displacement)
                            / cfg.normal_damping_Ns_m)
             gain = -expm1(-dt * cfg.normal_damping_Ns_m / cfg.normal_mass_kg)
@@ -163,6 +164,9 @@ class SynchronizedApproach(FusionApproach):
         offsets = np.asarray(self.settings.shape_offsets_rad)
         return self.arm_angles.geometry_reference + scale * offsets, rate * offsets
 
+    def normal_preload(self, i, port, loads):
+        return self.settings.preload_N
+
     def desired_velocity(self, data, ports, loads, M):
         if data.time < self.approach_start_s:
             return super().desired_velocity(data, ports, loads, M)
@@ -187,6 +191,7 @@ class SynchronizedApproach(FusionApproach):
                 data.time, dt, gap0, speed0 if not loads["contacts"][i] else approach_speed,
                 port, loads["contacts"][i], loads["normal_N"][i], relief,
                 bool(np.all(port.values() <= CAPTURE_LIMITS)),
+                preload_N=self.normal_preload(i, port, loads),
             )
             position, ref_twist = offset_motion(port.target_p, port.target_R, twist, gap, -closure_rate)
             transport = ref_twist[:3] - twist[:3] - closure_rate * n

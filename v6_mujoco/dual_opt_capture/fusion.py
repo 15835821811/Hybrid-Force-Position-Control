@@ -190,7 +190,7 @@ class FusionAdapter(Step2Adapter):
         super().__init__(plan, config)
         self.settings = settings
 
-    def policy_factory(self, xml, home, ignored):
+    def policy_type_for_run(self):
         settings = self.settings
         approach_type = self.approach_type
 
@@ -214,7 +214,10 @@ class FusionAdapter(Step2Adapter):
                 return (Phase.APPROACH if observation.telemetry.time < settings.alignment_s + .8 * settings.approach_s
                         else Phase.DUAL_SYNC)
 
-        return self.timed_policy(FusionPolicy, xml, home)
+        return FusionPolicy
+
+    def policy_factory(self, xml, home, ignored):
+        return self.timed_policy(self.policy_type_for_run(), xml, home)
 
     def extra_record(self, policy, plant, loads_left, decided):
         record = super().extra_record(policy, plant, loads_left, decided)
