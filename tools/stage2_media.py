@@ -230,7 +230,9 @@ def joints(directory, result, trace, model):
 def eight_frames(result, trace, plant):
     time = trace["time_s"]
     events = latches(result)
-    selected = {0: "Initial state", len(time) - 1: "End of qualified hold" if result["physical_pass"] else "Recorded stop"}
+    end = "End of qualified hold" if result["physical_pass"] else (
+        "End of hold assessment" if result["stop_status"] == "COMPLETED" else "Recorded stop")
+    selected = {0: "Initial state", len(time) - 1: end}
 
     def add(moment, label):
         tick = int(np.argmin(abs(time - moment)))
@@ -302,8 +304,8 @@ def mission_video(directory, result, cfg, xml, trace):
         phase = Phase(int(trace["phase"][i])).name.replace("_", " ")
         caption = f"Stage 2  {identity}   |   {locks}" if locks else f"Stage 2  {identity}"
         if i == len(time) - 1 and not result["physical_pass"]:
-            phase = "RECORDED STOP"
-            caption += f"   |   {result['stop_status']}"
+            phase = "HOLD QUALIFICATION FAILED" if result["stop_status"] == "COMPLETED" else "RECORDED STOP"
+            caption += f"   |   {result['status']}"
         elif time[i] >= second + 18. - 1e-9:
             phase = "FINAL HOLD QUALIFICATION"
         elif time[i] >= second - 1e-9 and torque[i] > 1e-7:

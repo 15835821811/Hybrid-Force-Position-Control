@@ -5,6 +5,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from time import perf_counter, time
 from unittest.mock import patch
+import warnings
 
 import mujoco
 import numpy as np
@@ -93,11 +94,14 @@ def replay_one(job):
     def no_integration(*unused):
         raise RuntimeError("Public-only replay attempted physical integration")
 
+    def restore_plant(content, *unused, **unused_keywords):
+        return adapter.truth_plant(content)
+
     fixed, dynamics, public = (dict(status="NOT_AUDITED") for _ in range(3))
     try:
         stop = result["stop_status"]
         actual = stop if stop in ACTUAL_STOPS or stop.startswith("UNINTENDED_CLEARANCE:") else None
-        with patch.object(referee, "Plant", adapter.truth_plant), patch.object(mujoco, "mj_step", counted_step):
+        with patch.object(referee, "Plant", restore_plant), patch.object(mujoco, "mj_step", counted_step):
             fixed, dynamics = referee.fixed_input(xml, cfg, trace, require_dual_lock=result["physical_pass"],
                                                   terminal_verdict=actual)
         expect = [{k: e[k] for k in ("port", "time_s")} for e in result["qualification"]["latches"]]
@@ -108,10 +112,17 @@ def replay_one(job):
             force = trace["contact_normal_N"][window, event["port"]]
             assert len(force) == 21 and np.all((force > 0.) & (force <= 2.))
     except Exception as error:
-        fixed = dict(status="FAIL", error=repr(error))
+        import traceback
+        fixed = dict(status="FAIL", error=repr(error), detail=traceback.format_exc())
     try:
-        with patch.object(mujoco, "mj_step", no_integration):
+        with patch.object(mujoco, "mj_step", no_integration), warnings.catch_warnings(record=True) as messages:
             public = public_replay(adapter, xml, cfg, trace, result["stop_status"])
+        if messages:
+            counts = {}
+            for entry in messages:
+                message = str(entry.message)
+                counts[message] = counts.get(message, 0) + 1
+            public["diagnostic_warning_counts"] = counts
     except Exception as error:
         import traceback
         public = dict(status="FAIL", error=repr(error), detail=traceback.format_exc())
@@ -123,18 +134,28 @@ def replay_one(job):
     return receipt
 
 
-def execute(root, paths, workers):
+def execute(root, paths, workers, *, retries=()):
     ledger = compile_ledger(root)
     deadline = ledger["started_unix_s"] + WALL_CAP_S
     jobs = []
     reservation = 0
+    previous = {}
+    replays = root / "replays"
+    for receipt in sorted(replays.glob("*/replay.json"), key=lambda path: path.stat().st_mtime):
+        row = baseline.load_json(receipt)
+        previous[row["id"]] = row
     for path in paths:
         result = result_receipt(path)
-        dest = root / "replays" / result["id"]
-        if (dest / "replay.json").exists():
+        label = result["id"]
+        if label in previous and (previous[label]["status"] == "PASS" or label not in retries):
             continue
-        if dest.exists():
-            raise RuntimeError(f"Replay source has an unsettled attempt: {dest}")
+        dest = replays / label
+        attempt = 1
+        while dest.exists():
+            if not (dest / "replay.json").exists():
+                raise RuntimeError(f"Replay source has an unsettled attempt: {dest}")
+            attempt += 1
+            dest = replays / f"{label}_attempt{attempt}"
         jobs.append((path, dest, deadline))
         reservation += result["steps"]
     if ledger["steps"] + reservation > STEP_CAP or time() >= deadline:
@@ -144,7 +165,10 @@ def execute(root, paths, workers):
         for future in as_completed(runs):
             row = future.result()
             print(row["id"], row["status"], row["steps"], flush=True)
-    rows = [baseline.load_json(path) for path in sorted((root / "replays").glob("*/replay.json"))]
+    for receipt in sorted(replays.glob("*/replay.json"), key=lambda path: path.stat().st_mtime):
+        row = baseline.load_json(receipt)
+        previous[row["id"]] = row
+    rows = list(previous.values())
     baseline.write_atomic(root / "replay_audit.json", dict(case_count=len(rows), cases=rows))
     baseline.write_atomic(root / "run_ledger.json", compile_ledger(root))
 
@@ -154,9 +178,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("paths", nargs="+", type=Path)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--retry", nargs="+", default=())
     args = parser.parse_args()
     baseline.environment()
-    execute(args.output.resolve(), [path.resolve() for path in args.paths], args.workers)
+    execute(args.output.resolve(), [path.resolve() for path in args.paths], args.workers, retries=args.retry)
 
 
 if __name__ == "__main__":
