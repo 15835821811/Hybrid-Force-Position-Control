@@ -1,4 +1,45 @@
-# 自由漂浮双臂同步捕获与协同消旋
+# 考虑抓后消旋性能的自由漂浮双臂捕获规划
+
+研究分支 `research/dual-arm-capture-detumbling-planning` 基于冻结提交 [`7654797f`](https://github.com/15835821811/Hybrid-Force-Position-Control/commit/7654797f5dd051eaade6d20aebb86966914d801e)。在同一双臂 MuJoCo 场景和冻结控制律下，联合调整接近时序、末端路径与双臂臂形，比较捕获冲量、基座扰动和抓后消旋代价。
+
+## 实验结论
+
+P0 通过 32 项基线复现核对。19 个名义参考中，18 个通过物理资格，12 个通过完整独立重放。原 P4 提名因首锁前一拍的广义受力残差超限而失格。沿用原评分在重放合格集合中复核后，P1–P4 选中同一条参考，并通过双锁和锁后 20 s 保持。
+
+| 名义指标 | 冻结 P0 | 复核合格的共同参考 |
+| --- | ---: | ---: |
+| 双口合计锁前法向冲量（mN·s） | 1.54895 | 1.47347（−4.87%） |
+| 抓后 20 s 相对动能积分（mJ·s） | 0.272519 | 0.271387（−0.42%） |
+| 完整任务时间（s） | 6.148 | 6.062（缩短 0.086 s） |
+| 基座角速度 RMS（rad/s） | 0.0164329 | 0.0165046（+0.44%） |
+| 捕获主窗峰值载荷利用率 | 0.147460 | 0.148082（+0.42%） |
+
+五种方法各完成 19 个独立工况中的 14 个，三个联合随机工况均未通过完整任务资格。原 10 ms 带噪压力工况复现了首锁拒绝。
+
+## 报告与证据
+
+- [研究报告](research/dual_capture_planning/RESEARCH_REPORT.md) · [理论推导](research/dual_capture_planning/THEORETICAL_FORMULATION.md) · [实验协议](research/dual_capture_planning/EXPERIMENT_PROTOCOL.md)
+- [结果汇总](research/dual_capture_planning/RESULTS.md) · [最终资格与参考](output/dual_capture_planning/campaign/certified_nominal.json) · [独立重放结果](output/dual_capture_planning/campaign/replay/summary.json)
+- [冲量与实测前沿](output/dual_capture_planning/campaign/figures/impact_prediction_and_pareto.pdf) · [独立工况资格](output/dual_capture_planning/campaign/figures/heldout_task_feasibility.pdf) · [转速与纯延迟边界](output/dual_capture_planning/campaign/figures/spin_and_delay_boundaries.pdf)
+
+![瞬时冲量预测、实测折中与独立重放资格](output/dual_capture_planning/campaign/figures/impact_prediction_and_pareto.png)
+
+## 复现
+
+在仓库根目录使用 Python 3.9.18。依赖文件固定 MuJoCo 3.3.2、NumPy 1.26.4 和 SciPy 1.11.2。
+
+```bash
+python -m pip install -r configs/dual_capture_planning/requirements.txt
+python -m unittest discover -s tests/dual_capture_planning -v
+python -m v6_mujoco.dual_capture_planning.run --help
+```
+
+Git 归档包含代码、配置、结果、图表与原始轨迹的 SHA-256 索引。新检出可按复现命令在独立输出目录重新积分并生成逐拍数据。[完整复现命令](research/dual_capture_planning/RESEARCH_PLAN.md#复现入口及数据位置) · [规划入口](v6_mujoco/dual_capture_planning/run.py)
+
+<details>
+<summary>冻结基线的同步捕获与协同消旋发布说明</summary>
+
+## 自由漂浮双臂同步捕获与协同消旋
 
 本轮发布分支为 `codex/dual-arm-optimal-capture-detumbling`。它以最新双臂融合捕获提交 `9f3b430` 为起点，收录六维同步接近、渐进柔顺捕获、状态触发双锁及双臂末端力矩协调消旋的完整实现和验证结果。[冻结融合基线](https://github.com/15835821811/Hybrid-Force-Position-Control/tree/codex/dual-arm-force-position-shape)
 
@@ -21,6 +62,8 @@ python -m v6_mujoco.dual_opt_capture.run optimal-sync
 python -m tools.optimal_sync_detumbling_figures
 python -m tools.optimal_sync_capture_media
 ```
+
+</details>
 
 <details>
 <summary>历史实验与原 Flexiv Rizon 4s 仿真环境说明</summary>
