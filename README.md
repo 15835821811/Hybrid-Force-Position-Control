@@ -1,4 +1,62 @@
-# 自由漂浮双臂同步捕获与协同消旋
+# 自由漂浮双臂捕获与协同消旋 · Stage 1
+
+在固定的捕获与闭链消旋控制器下，联合规划捕获中心时刻、左右接口接近时差和双臂独立时变臂形。研究分支为 `codex/dual-arm-opt-capture-stage1-codesign`，继承基线 `7654797`。三个场景的 15 组正式结果均完成双锁和锁后 20 s 保持，共对应 13 条不同轨迹。
+
+## 实验结果
+
+综合代价 `J_co` 同时计入捕获前基座扰动、接口峰值载荷、法向冲量及锁后 2 s 相对动能积分。P0 使用固定规划，P1 仅优化臂形，P2 仅优化时序，P3 联合优化，P3_no_post 采用抓前目标从同一候选池选优。
+
+| 场景 | P0 | P1 | P2 | P3 | P3_no_post |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S1 名义翻滚 | 0.9485 | 0.8365 | 0.6336 | **0.6187** | 0.6187 |
+| S2 斜轴翻滚 | 8.6455 | 2.1623 | 0.8647 | **0.7676** | 0.7676 |
+| S3 高转速翻滚 | 4.1827 | 2.4456 | 1.1455 | **0.9868** | 1.2133 |
+
+- 三个场景的 P3 实测代价均低于两种单项规划结果，交互收益均为负。S2 的捕获载荷和冲量下降，同时基座角速度 RMS 和抓后动能积分上升。
+- S1、S2 的 P3 和 P3_no_post 选中同一条轨迹。在 S3，高转速工况的两条方案均通过独立重放。P3 的抓后动能积分下降 **58.0%**，锁后稳定提前 **0.416 s**，左口峰值载荷利用率由 0.107 增至 0.230。
+- 七条关键轨迹中五条通过独立核验。S1 和 S3 的 P0 各有一拍锁前接触的广义受力平衡残差超过原门限。涉及这两条基线的综合科学判定为 `INCONCLUSIVE`。累计物理积分 **1,451,438 步**。 [资格结果](output/dual_opt_capture_stage1_codesign/qualification.json) · [受力残差诊断](output/dual_opt_capture_stage1_codesign/balance_diagnostic.json)
+
+[完整实验报告](output/dual_opt_capture_stage1_codesign/report.md) · [冻结实验契约](output/dual_opt_capture_stage1_codesign/EXPERIMENT_PLAN.md) · [正式对照](output/dual_opt_capture_stage1_codesign/comparison_p0_p3.json) · [候选账本](output/dual_opt_capture_stage1_codesign/run_ledger.json) · [独立重放](output/dual_opt_capture_stage1_codesign/replay_audit.json)
+
+## 全任务可视化
+
+[三个场景的全部视频与曲线](output/dual_opt_capture_stage1_codesign/visualizations/index.md)
+
+S3 的 P3 轨迹覆盖任务起点至 **24.952 s**，末端误差使用各自随动捕获坐标系中的 XYZ 和 Roll、Pitch、Yaw。位姿 PDF 同时给出世界系下末端中心与捕获点的 XYZ 对照。
+
+- [完整四视角 MP4](output/dual_opt_capture_stage1_codesign/visualizations/S3_P3_full_co_0375-f695ea1951/full_mission_four_views.mp4) · [八帧矩阵 PDF](output/dual_opt_capture_stage1_codesign/visualizations/S3_P3_full_co_0375-f695ea1951/eight_frame_matrix.pdf) · [八帧矩阵 PNG](output/dual_opt_capture_stage1_codesign/visualizations/S3_P3_full_co_0375-f695ea1951/eight_frame_matrix.png)
+- [全程末端位姿误差](output/dual_opt_capture_stage1_codesign/visualizations/S3_P3_full_co_0375-f695ea1951/end_effector_pose_error.pdf) · [基座偏移](output/dual_opt_capture_stage1_codesign/visualizations/S3_P3_full_co_0375-f695ea1951/base_displacement.pdf) · [双臂关节位置与速度](output/dual_opt_capture_stage1_codesign/visualizations/S3_P3_full_co_0375-f695ea1951/joint_position_and_velocity.pdf) · [关节角加速度与电机力矩](output/dual_opt_capture_stage1_codesign/visualizations/S3_P3_full_co_0375-f695ea1951/joint_acceleration_and_motor_torque.pdf)
+
+![S3 P3 全阶段双臂末端 XYZ 和姿态误差](output/dual_opt_capture_stage1_codesign/visualizations/S3_P3_full_co_0375-f695ea1951/end_effector_pose_error.png)
+
+[六维敏感性](output/dual_opt_capture_stage1_codesign/figures/fig1_sensitivity_and_search_space.pdf) · [三场景消融与 Pareto 对照](output/dual_opt_capture_stage1_codesign/figures/fig2_p0_p3_bar_and_pareto.pdf) · [轨迹与臂形](output/dual_opt_capture_stage1_codesign/figures/fig3_trajectory_and_shape_comparison.pdf) · [抓后消旋与目标消融](output/dual_opt_capture_stage1_codesign/figures/fig4_post_capture_detumbling_linkage.pdf)
+
+## 归档与复现
+
+本分支收录候选评估记录、13 条正式轨迹的逐拍数据以及原控制路径的 P0 回归轨迹。各中间候选的完整逐拍档案保存在本地研究工作树。视频和逐拍数据使用 Git LFS。 [发布归档清单](output/dual_opt_capture_stage1_codesign/publication.json) · [实验环境与交接文件](output/dual_opt_capture_stage1_codesign/handoff.json)
+
+实验环境为 Python 3.9、MuJoCo 3.3.2、NumPy 1.26.4 和 SciPy 1.11.2。视频生成需要 FFmpeg 和 FFprobe。检出本分支并取得 LFS 文件后，可以读取已归档轨迹生成图表和视频。
+
+~~~powershell
+git lfs pull
+python -m tools.stage1_science_figures
+python -m tools.stage1_media
+~~~
+
+从代码提交 `1403b67` 建立干净工作树可重新运行 Stage 1 实验。缓存结果及候选将写入该工作树的实验目录。
+
+~~~powershell
+git worktree add --detach ../stage1-reproduce 1403b67
+cd ../stage1-reproduce
+git lfs pull
+python -m unittest discover -s tests/dual_opt_capture -q
+python -m v6_mujoco.dual_opt_capture.stage1 --workers 8
+~~~
+
+<details>
+<summary>上一阶段的同步捕获与协同消旋发布</summary>
+
+## 自由漂浮双臂同步捕获与协同消旋
 
 本轮发布分支为 `codex/dual-arm-optimal-capture-detumbling`。它以最新双臂融合捕获提交 `9f3b430` 为起点，收录六维同步接近、渐进柔顺捕获、状态触发双锁及双臂末端力矩协调消旋的完整实现和验证结果。[冻结融合基线](https://github.com/15835821811/Hybrid-Force-Position-Control/tree/codex/dual-arm-force-position-shape)
 
@@ -21,6 +79,8 @@ python -m v6_mujoco.dual_opt_capture.run optimal-sync
 python -m tools.optimal_sync_detumbling_figures
 python -m tools.optimal_sync_capture_media
 ```
+
+</details>
 
 <details>
 <summary>历史实验与原 Flexiv Rizon 4s 仿真环境说明</summary>

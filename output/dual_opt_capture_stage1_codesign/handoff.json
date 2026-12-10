@@ -1,0 +1,154 @@
+{
+  "base_commit": "7654797f5dd051eaade6d20aebb86966914d801e",
+  "branch": "codex/dual-arm-opt-capture-stage1-codesign",
+  "final_code_commit": "1403b673850c0e499495f7a4ca02478269b34de9",
+  "formal_search_commit": "1d4b5ecde19fc4e7ec13c56414d87ae65a48f332",
+  "original_nominal_run": "coordinated_1-a7b3651180",
+  "experiment_contract": "EXPERIMENT_PLAN.md",
+  "physical_implementation_sha256": "a86ab65ed9e9bb586a8d55240e9813c4d70323149d2963ff53dcbc1e9ce09911",
+  "execution": [
+    "python -m unittest discover -s tests/dual_opt_capture -q",
+    "python -m v6_mujoco.dual_opt_capture.stage1 --workers 8",
+    "python -m v6_mujoco.dual_opt_capture.stage1 --workers 7 --replay-only",
+    "python -m tools.stage1_balance_diagnostics",
+    "python -m tools.stage1_media",
+    "python -m tools.stage1_science_figures",
+    "python -m tools.stage1_report --require-complete"
+  ],
+  "environment": {
+    "mujoco": "3.3.2",
+    "numpy": "1.26.4",
+    "scipy": "1.11.2",
+    "threads": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1"
+    },
+    "python": "3.9.18",
+    "platform": "Windows-10-10.0.26200-SP0"
+  },
+  "python_executable": "C:\\Users\\admin\\.conda\\envs\\rltoorch\\python.exe",
+  "numpy_source": "C:\\Users\\admin\\.codex\\worktrees\\dual-arm-opt-capture-stage1-codesign\\runtime\\numpy\\__init__.py",
+  "evidence": "Local artifacts under output/dual_opt_capture_stage1_codesign",
+  "report": "report.md",
+  "media_index": "visualizations/index.md",
+  "staged_artifacts": {
+    "S1_P0_0001-089022d408": {
+      "media_manifest": "visualizations/S1_P0_0001-089022d408/media.json",
+      "source_steps": 11975,
+      "final_time_s": 23.949999999997605,
+      "frames": 576
+    },
+    "S1_P1_full_0047-4e3e50f56d": {
+      "media_manifest": "visualizations/S1_P1_full_0047-4e3e50f56d/media.json",
+      "source_steps": 11975,
+      "final_time_s": 23.949999999997605,
+      "frames": 576
+    },
+    "S1_P2_full_0081-30071169a9": {
+      "media_manifest": "visualizations/S1_P2_full_0081-30071169a9/media.json",
+      "source_steps": 12253,
+      "final_time_s": 24.505999999997297,
+      "frames": 590
+    },
+    "S1_P3_full_co_0131-c2995cbd9b": {
+      "media_manifest": "visualizations/S1_P3_full_co_0131-c2995cbd9b/media.json",
+      "source_steps": 12178,
+      "final_time_s": 24.35599999999738,
+      "frames": 586
+    },
+    "S2_P0_0135-e02baa17d8": {
+      "media_manifest": "visualizations/S2_P0_0135-e02baa17d8/media.json",
+      "source_steps": 12045,
+      "final_time_s": 24.089999999997527,
+      "frames": 580
+    },
+    "S2_P1_full_0169-5c1f35139e": {
+      "media_manifest": "visualizations/S2_P1_full_0169-5c1f35139e/media.json",
+      "source_steps": 11978,
+      "final_time_s": 23.9559999999976,
+      "frames": 576
+    },
+    "S2_P2_full_0203-04fba27f31": {
+      "media_manifest": "visualizations/S2_P2_full_0203-04fba27f31/media.json",
+      "source_steps": 11545,
+      "final_time_s": 23.08999999999808,
+      "frames": 556
+    },
+    "S2_P3_full_co_0253-4f7aadc829": {
+      "media_manifest": "visualizations/S2_P3_full_co_0253-4f7aadc829/media.json",
+      "source_steps": 11545,
+      "final_time_s": 23.08999999999808,
+      "frames": 556
+    },
+    "S3_P0_0257-5e52858509": {
+      "media_manifest": "visualizations/S3_P0_0257-5e52858509/media.json",
+      "source_steps": 11975,
+      "final_time_s": 23.949999999997605,
+      "frames": 576
+    },
+    "S3_P1_full_0291-c99b8d7ec7": {
+      "media_manifest": "visualizations/S3_P1_full_0291-c99b8d7ec7/media.json",
+      "source_steps": 11976,
+      "final_time_s": 23.951999999997604,
+      "frames": 576
+    },
+    "S3_P2_full_0325-f9c3c95bd0": {
+      "media_manifest": "visualizations/S3_P2_full_0325-f9c3c95bd0/media.json",
+      "source_steps": 12550,
+      "final_time_s": 25.099999999996967,
+      "frames": 604
+    },
+    "S3_P3_full_co_0375-f695ea1951": {
+      "media_manifest": "visualizations/S3_P3_full_co_0375-f695ea1951/media.json",
+      "source_steps": 12476,
+      "final_time_s": 24.95199999999705,
+      "frames": 600
+    },
+    "S3_P3_full_pre_0377-f804227aae": {
+      "media_manifest": "visualizations/S3_P3_full_pre_0377-f804227aae/media.json",
+      "source_steps": 12512,
+      "final_time_s": 25.02399999999701,
+      "frames": 602
+    }
+  },
+  "wall_s_through_artifact_validation": 2522.1735858917236,
+  "unqualified_methods": {
+    "S1_nominal": [],
+    "S2_skew_axis": [],
+    "S3_faster_tumble": []
+  },
+  "not_audited": [
+    {
+      "scene": "S1_nominal",
+      "method": "P1"
+    },
+    {
+      "scene": "S1_nominal",
+      "method": "P2"
+    },
+    {
+      "scene": "S2_skew_axis",
+      "method": "P1"
+    },
+    {
+      "scene": "S2_skew_axis",
+      "method": "P2"
+    },
+    {
+      "scene": "S3_faster_tumble",
+      "method": "P1"
+    },
+    {
+      "scene": "S3_faster_tumble",
+      "method": "P2"
+    }
+  ],
+  "uncompleted_search": [],
+  "replay_balance_failures": [
+    "S1_P0_0001-089022d408",
+    "S3_P0_0257-5e52858509"
+  ],
+  "final_stop": "Stage 1 complete, awaiting human review"
+}
