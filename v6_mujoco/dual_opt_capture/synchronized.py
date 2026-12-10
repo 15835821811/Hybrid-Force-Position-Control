@@ -41,11 +41,9 @@ class OptimalSettings(FusionSettings):
     def __post_init__(self):
         super().__post_init__()
         offsets = tuple(self.shape_offsets_rad)
-        if len(offsets) != 2 or any(not isfinite(x) or abs(x) > .15 for x in offsets):
+        if len(offsets) != 2 or any(not isfinite(x) or abs(x) > self.shape_coefficient_limit for x in offsets):
             raise ValueError("Expected two terminal shape offsets within ±0.15 rad")
         object.__setattr__(self, "shape_offsets_rad", offsets)
-        if not 3.5 <= self.terminal_s <= 4.:
-            raise ValueError("Common reference endpoint outside [3.5, 4.0] s")
         positive = (self.preload_N, self.preload_ramp_s, self.normal_mass_kg, self.normal_damping_Ns_m,
                     self.normal_speed_m_s, self.compliance_m, self.waiting_gap_m, self.seek_depth_m, self.seek_s,
                     self.detumble_ramp_s, self.torque_slew_Nm_s)
@@ -55,6 +53,24 @@ class OptimalSettings(FusionSettings):
         ) or (self.preload_N > .5 or self.waiting_gap_m >= CAPTURE_LIMITS[0]
               or type(self.detumble) is not bool):
             raise ValueError("Invalid preload or detumbling settings")
+
+    shape_coefficient_limit = .15
+
+    def validate_timing(self):
+        super().validate_timing()
+        if not 3.5 <= self.terminal_s <= 4.:
+            raise ValueError("Common reference endpoint outside [3.5, 4.0] s")
+
+    def port_terminal_s(self, port):
+        return self.terminal_s
+
+    def port_approach_s(self, port):
+        return self.approach_s
+
+    def shape_motion(self, time):
+        scale, rate = smooth_reference(time, self.terminal_s)
+        offsets = np.asarray(self.shape_offsets_rad)
+        return scale * offsets, rate * offsets
 
     @property
     def terminal_s(self):
@@ -72,8 +88,9 @@ def offset_motion(position, rotation, twist, gap, gap_rate):
 class NormalCompliance:
     """One scalar position-type admittance with bounded stroke and speed."""
 
-    def __init__(self, settings):
+    def __init__(self, settings, terminal_s=None):
         self.settings = settings
+        self.terminal_s = settings.terminal_s if terminal_s is None else terminal_s
         self.seek_since = self.contact_since = self.release_since = None
         self.gap = self.speed = self.displacement = self.velocity = 0.
         self.release_gap = self.release_speed = self.release_displacement = 0.
@@ -122,7 +139,7 @@ class NormalCompliance:
             self.release_since = time
             self.release_gap, self.release_speed = self.gap, self.speed
             self.release_displacement = self.displacement
-        if time >= cfg.terminal_s and self.seek_since is None and sync_ready:
+        if time >= self.terminal_s and self.seek_since is None and sync_ready:
             self.seek_since = time
         if self.seek_since is not None:
             seek, rate = smooth_reference(time - self.seek_since, cfg.seek_s)
@@ -130,7 +147,7 @@ class NormalCompliance:
             approach_gap -= cfg.waiting_gap_m * seek + cfg.seek_depth_m * preload
             approach_speed += cfg.waiting_gap_m * rate + cfg.seek_depth_m * preload_rate
         tracking_speed = 22. * (measured_gap - approach_gap) + approach_speed
-        if time >= cfg.terminal_s:
+        if time >= self.terminal_s:
             tracking_speed = float(np.clip(tracking_speed, -cfg.normal_speed_m_s, cfg.normal_speed_m_s))
         gap, speed = approach_gap, tracking_speed
         reference_speed = approach_speed
@@ -149,7 +166,7 @@ class NormalCompliance:
 class SynchronizedApproach(FusionApproach):
     def __init__(self, plant, config, settings):
         super().__init__(plant, config, settings)
-        self.compliance = [NormalCompliance(settings) for _ in plant.tool]
+        self.compliance = [NormalCompliance(settings, settings.port_terminal_s(i)) for i in range(len(plant.tool))]
         self.braking = ClosedChainBraking(settings)
 
     def command(self, data, ports, loads, M, response, relative, both_since):
@@ -159,22 +176,21 @@ class SynchronizedApproach(FusionApproach):
         return self.braking.command(self.plant, data, ports, loads, M, common, self.q_hold is not None)
 
     def shape_reference(self, time):
-        scale, rate = smooth_reference(time, self.settings.terminal_s)
-        offsets = np.asarray(self.settings.shape_offsets_rad)
-        return self.arm_angles.geometry_reference + scale * offsets, rate * offsets
+        offset, rate = self.settings.shape_motion(time)
+        return self.arm_angles.geometry_reference + offset, rate
 
     def desired_velocity(self, data, ports, loads, M):
         if data.time < self.approach_start_s:
             return super().desired_velocity(data, ports, loads, M)
 
-        progress, rate = smooth_reference(data.time - self.approach_start_s, self.approach_seconds)
         travel = self.gap - self.settings.waiting_gap_m
-        gap0, speed0 = self.gap - travel * progress, travel * rate
         dt = self.plant.model.opt.timestep
         G, drift = self.task_velocity_map(data, ports, M)
         desired = np.zeros((2, 6))
         recorded = reference_record()
         for i in self.open_ports:
+            progress, rate = smooth_reference(data.time - self.approach_start_s, self.settings.port_approach_s(i))
+            gap0, speed0 = self.gap - travel * progress, travel * rate
             port = ports[i]
             twist = port.target_J @ data.qvel
             n = port.target_R[:, 2]

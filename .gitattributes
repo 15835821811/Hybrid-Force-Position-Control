@@ -188,3 +188,8 @@ tools/symmetric_dual_*.py -text
 output/dual_arm_symmetric_no_wheel_v2/** -text
 output/dual_arm_symmetric_no_wheel_v2/**/*.npz filter=lfs diff=lfs merge=lfs -text
 output/dual_arm_symmetric_no_wheel_v2/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+
+# Stage 1 records checkout-byte fingerprints for the evaluator and evidence renderers.
+v6_mujoco/dual_opt_capture/evaluate.py text eol=lf
+v6_mujoco/dual_opt_capture/stage1*.py -text whitespace=cr-at-eol
+tools/stage1_*.py -text whitespace=cr-at-eol

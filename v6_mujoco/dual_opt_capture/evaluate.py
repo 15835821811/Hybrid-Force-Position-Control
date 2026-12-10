@@ -84,7 +84,7 @@ def code_identity():
     return digest({p.relative_to(PROJECT_ROOT).as_posix(): sha(p) for p in sorted(files)})
 
 
-def case_config(case, plan):
+def case_config(case, plan, *, target_spin=None):
     if case not in CASES and case not in {f"BT{i:02d}" for i in range(1, 11)}:
         raise ValueError(f"Unregistered case: {case}")
     archived = load_json(ARCHIVE / "runs" / CASES.get(case, case) / "effective_config.json")
@@ -93,14 +93,16 @@ def case_config(case, plan):
         raise ValueError("Archived Step 2 effective configuration hash mismatch")
     config.update(first_port=plan.first_port, approach_s=plan.approach_duration_s,
                   stagger_s=plan.port_stagger_s)
+    if target_spin is not None:
+        config["target_omega_body_rad_s"] = list(target_spin)
     return config
 
 
-def physical_identity(plan, case, horizon, *, fusion=None):
+def physical_identity(plan, case, horizon, *, fusion=None, target_spin=None):
     parameters = plan.physical_parameters() if fusion is None else asdict(fusion)
     return digest(dict(baseline=BASELINE, code=code_identity(), model=MODEL_SHA, layout=LAYOUT_SHA,
                        parameters=parameters, case=case, dt_s=DT,
-                       effective_config=case_config(case, plan), horizon=horizon,
+                       effective_config=case_config(case, plan, target_spin=target_spin), horizon=horizon,
                        recording="light" if horizon == "short" else "full", environment=environment(),
                        objective=plan.objective_definition_id))
 
@@ -382,7 +384,8 @@ def assess_record(run_folder, trace, plant, horizon, steps, decision_times_ns):
                 shape=shape_diagnostics(trace), raw_index_sha256=q["raw_index_sha256"], raw_directory="runs/capture/raw")
 
 
-def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
+def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None, target_spin=None,
+                       extra_measurements=None, extra_lite_fields=()):
     """Start at the frozen keyframe. The policy factory closes only over the public config."""
     started = perf_counter()
     token, timeout_s = budget["max_steps"], budget["timeout_s"]
@@ -391,10 +394,10 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
     legacy()
     from v6_mujoco.symmetric_dual import engine
 
-    identity = physical_identity(plan, case, horizon, fusion=fusion)
+    identity = physical_identity(plan, case, horizon, fusion=fusion, target_spin=target_spin)
     if sha(SCENE) != MODEL_SHA or sha(LAYOUT) != LAYOUT_SHA:
         raise ValueError("Frozen inputs changed")
-    config = case_config(case, plan)
+    config = case_config(case, plan, target_spin=target_spin)
     config.update(window={"short": "dual_opt_prefix", "post20": "relative20",
                           "post60": "dual_opt_long"}[horizon], post_latch_s=duration)
     if fusion is None:
@@ -419,6 +422,7 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
     init_s = None
     loop_stop = None
     run_folder = directory / "runs/capture"
+    lite_fields = LITE_FIELDS.union(extra_lite_fields)
 
     @contextmanager
     def guarded_operation(*args, **kwargs):
@@ -447,7 +451,7 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
         def append(self, row):
             nonlocal journal_s
             then = perf_counter()
-            super().append(row if horizon != "short" else {k: row[k] for k in LITE_FIELDS})
+            super().append(row if horizon != "short" else {k: row[k] for k in lite_fields})
             journal_s += perf_counter() - then
 
         def close(self):
@@ -480,6 +484,8 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
             np.save(times_file, np.array(adapter.decision_times_ns, dtype=np.int64))
         result_data.update(assess_record(run_folder, journals[0].trace, adapter.plant, horizon, steps,
                                          adapter.decision_times_ns))
+        if extra_measurements is not None:
+            result_data["stage1_metrics"] = extra_measurements(journals[0].trace, adapter.plant, result_data)
         if fusion is not None:
             trace = journals[0].trace
             for mode, label in enumerate(("M0", "M1")):

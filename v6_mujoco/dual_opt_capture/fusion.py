@@ -22,13 +22,17 @@ class FusionSettings:
     single_lock_energy_weight: float = 0.
 
     def __post_init__(self):
-        if (self.alignment_s != 2. or not isfinite(self.approach_s)
-                or not 0. < self.approach_s <= 4.):
-            raise ValueError("Invalid common alignment or approach duration")
+        self.validate_timing()
         if not isfinite(self.base_weight) or not 0. <= self.base_weight <= 1.:
             raise ValueError("Invalid dimensionless base rate weight")
         if not isfinite(self.single_lock_energy_weight) or not 0. <= self.single_lock_energy_weight <= 1.:
             raise ValueError("Invalid single-lock kinetic-energy weight")
+
+
+    def validate_timing(self):
+        if (self.alignment_s != 2. or not isfinite(self.approach_s)
+                or not 0. < self.approach_s <= 4.):
+            raise ValueError("Invalid common alignment or approach duration")
 
 
 class FusionApproach(HomeApproachController):
