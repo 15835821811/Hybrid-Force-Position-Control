@@ -96,8 +96,10 @@ def case_config(case, plan):
     return config
 
 
-def physical_identity(plan, case, horizon, *, fusion=None):
+def physical_identity(plan, case, horizon, *, fusion=None, motion_sync=None):
     parameters = plan.physical_parameters() if fusion is None else asdict(fusion)
+    if motion_sync is not None:
+        parameters = dict(controller=parameters, motion_sync=asdict(motion_sync))
     return digest(dict(baseline=BASELINE, code=code_identity(), model=MODEL_SHA, layout=LAYOUT_SHA,
                        parameters=parameters, case=case, dt_s=DT,
                        effective_config=case_config(case, plan), horizon=horizon,
@@ -318,6 +320,12 @@ def measurements(trace, latches, base_qpos_indices):
 def shape_diagnostics(trace):
     active = trace["shape_rank"] >= 0
     answer = {}
+
+    def peak(field, mask):
+        values = trace[field][mask]
+        finite = values[np.isfinite(values)]
+        return None if not finite.size else float(np.max(finite))
+
     for mask, label in ((active & (trace["shape_mode"] == 0), "M0"),
                         (active & (trace["shape_mode"] == 1), "M1")):
         if not np.any(mask):
@@ -326,9 +334,9 @@ def shape_diagnostics(trace):
         answer[label] = dict(samples=int(mask.sum()), ranks=np.unique(trace["shape_rank"][mask]),
                              singular_value_minimum=np.min(singular[:, :12 if label == "M0" else 6], axis=0),
                              speed_or_shape_limited_ticks=int(np.count_nonzero(trace["shape_scale"][mask] < 1. - 1e-12)),
-                             peak_scaled_task_error_m_s=float(np.max(trace["shape_task_residual_m_s"][mask])),
-                             peak_weld_twist_residual_si=float(np.max(trace["shape_weld_residual_si"][mask])),
-                             peak_primary_clip_delta_m_s=float(np.max(trace["shape_primary_residual_m_s"][mask])),
+                             peak_scaled_task_error_m_s=peak("shape_task_residual_m_s", mask),
+                             peak_weld_twist_residual_si=peak("shape_weld_residual_si", mask),
+                             peak_primary_clip_delta_m_s=peak("shape_primary_residual_m_s", mask),
                              reference_rate_peak_rad_s=np.max(abs(trace["shape_ref_rate_rad_s"][mask]), axis=0),
                              tracking_error_peak_rad=np.max(abs(trace["shape_tracking_error_rad"][mask]), axis=0))
     return answer
@@ -382,7 +390,7 @@ def assess_record(run_folder, trace, plant, horizon, steps, decision_times_ns):
                 shape=shape_diagnostics(trace), raw_index_sha256=q["raw_index_sha256"], raw_directory="runs/capture/raw")
 
 
-def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
+def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None, motion_sync=None):
     """Start at the frozen keyframe. The policy factory closes only over the public config."""
     started = perf_counter()
     token, timeout_s = budget["max_steps"], budget["timeout_s"]
@@ -391,13 +399,19 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None):
     legacy()
     from v6_mujoco.symmetric_dual import engine
 
-    identity = physical_identity(plan, case, horizon, fusion=fusion)
+    identity = physical_identity(plan, case, horizon, fusion=fusion, motion_sync=motion_sync)
     if sha(SCENE) != MODEL_SHA or sha(LAYOUT) != LAYOUT_SHA:
         raise ValueError("Frozen inputs changed")
     config = case_config(case, plan)
     config.update(window={"short": "dual_opt_prefix", "post20": "relative20",
                           "post60": "dual_opt_long"}[horizon], post_latch_s=duration)
-    if fusion is None:
+    if motion_sync is not None:
+        from .motion_sync import MotionSyncAdapter
+        config.update(first_port=None, stagger_s=0., alignment_s=fusion.alignment_s,
+                      approach_s=fusion.approach_s, fusion=asdict(fusion),
+                      motion_sync=asdict(motion_sync), measurement="known_target_second_order")
+        adapter = MotionSyncAdapter(plan, config, fusion, motion_sync)
+    elif fusion is None:
         adapter = Step2Adapter(plan, config)
     else:
         from .fusion import FusionAdapter

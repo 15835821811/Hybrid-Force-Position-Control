@@ -190,14 +190,17 @@ class FusionAdapter(Step2Adapter):
         super().__init__(plan, config)
         self.settings = settings
 
+    def create_approach(self, plant, config):
+        return self.approach_type(plant, config, self.settings)
+
     def policy_factory(self, xml, home, ignored):
         settings = self.settings
-        approach_type = self.approach_type
+        create_approach = self.create_approach
 
         class FusionPolicy(self.policy_type):
             def __init__(self, content, joints, config):
                 super().__init__(content, joints, config)
-                self.app = approach_type(self.plant, config, settings)
+                self.app = create_approach(self.plant, config)
 
             def latch_candidates(self, data, ports, loads):
                 ready = self.app.weld_readiness(data, ports, loads, self.capture_margins, positive_force=True)

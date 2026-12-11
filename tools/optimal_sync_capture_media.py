@@ -199,9 +199,10 @@ def event_frames(result, trace, plant):
     return frames
 
 
-def keyframe_matrix(figures, result, cfg, xml, trace):
+def keyframe_matrix(figures, result, cfg, xml, trace, *, frames=None):
     plant = render_plant(xml, cfg)
-    frames = event_frames(result, trace, plant)
+    if frames is None:
+        frames = event_frames(result, trace, plant)
     fig, axes = plt.subplots(4, 2, figsize=(7.5, 9.05), layout="constrained")
     width, height = 800, 420
     render_size = plant.model.vis.global_
