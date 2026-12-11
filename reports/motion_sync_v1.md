@@ -52,10 +52,9 @@ C 和 D 在接触模式中使用带扭矩变化率约束的局部可行求解和
 从仓库根目录运行，环境为 Python 3.9.18、MuJoCo 3.3.2、NumPy 1.26.4、SciPy 1.11.2 和 Matplotlib 3.8.0。图像与视频需要 Pillow 和 FFmpeg。
 
 ```powershell
-$py = 'C:/Users/admin/.conda/envs/rltoorch/python.exe'
-$env:PYTHONPATH = 'C:/Users/admin/.conda/pkgs/numpy-1.26.4-py39hddb5d58_0/Lib/site-packages'
+$py = 'python'
 $env:OPENBLAS_NUM_THREADS = $env:OMP_NUM_THREADS = $env:MKL_NUM_THREADS = $env:BLIS_NUM_THREADS = '1'
-$out = 'E:/桌面/力位形混合控制/面向非合作翻滚目标的自由漂浮双臂空间机器人二阶运动同步捕获与闭链力—位—形协调消旋控制/v1'
+$out = Join-Path (Get-Location) 'output/motion_sync_v1'
 & $py -m unittest discover -s tests/dual_opt_capture -v
 & $py -m v6_mujoco.dual_opt_capture.motion_run --output $out --method D --case nominal --attempt reproduce
 $source = "$out/runs/D_nominal_reproduce/result.json"

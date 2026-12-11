@@ -122,6 +122,27 @@ def wrench_figures(directory, result, trace):
             plt.close(fig)
 
 
+def tcp_positions(directory, result, trace):
+    t = trace["time_s"]
+    window = (t[0], t[-1])
+    fig, axes = plt.subplots(3, 2, figsize=(8.4, 6.3), sharex=True, sharey="row", layout="constrained")
+    for row, label in enumerate(("World X (mm)", "World Y (mm)", "World Z (mm)")):
+        axes[row, 0].set_ylabel(label)
+        for port, side in enumerate(ARMS):
+            ax = axes[row, port]
+            ax.plot(t, 1e3 * trace["tip_position_W"][:, port, row], color=BLUE, lw=1., label="TCP center")
+            ax.plot(t, 1e3 * trace["goal_position_W"][:, port, row], color=ORANGE, lw=.9, ls="--",
+                    label="Grasp site")
+            timeline(ax, result, window, t[-1])
+            if row == 0:
+                ax.set_title(side, loc="left")
+            if row == 2:
+                ax.set_xlabel("Simulation time (s)")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside upper center", ncols=2, frameon=False)
+    save(fig, directory, "full_task_tcp_and_grasp_coordinates", metadata=PDF_METADATA)
+
+
 def dynamics_figure(directory, result, trace):
     t = trace["time_s"]
     window = (t[0], t[-1])
@@ -165,6 +186,7 @@ def main():
     plt.rcParams.update({"font.family": "serif", "font.serif": ["Times New Roman", "DejaVu Serif"],
                          "font.size": 10, "axes.spines.top": False, "axes.spines.right": False, "pdf.fonttype": 42})
     sync_figure(args.output, result, trace)
+    tcp_positions(args.output, result, trace)
     wrench_figures(args.output, result, trace)
     dynamics_figure(args.output, result, trace)
 
