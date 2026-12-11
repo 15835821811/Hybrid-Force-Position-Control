@@ -229,6 +229,11 @@ def render(result_path, output):
 
     def caption(i):
         name = Phase(int(trace["phase"][i])).name.replace("_", " ")
+        if "closed_active" in trace and trace["closed_active"][i]:
+            if trace["closed_blend"][i] < .999:
+                name = "CLOSED-CHAIN TRANSFER"
+            elif name != "RELATIVE HOLD":
+                name = "CLOSED-CHAIN FORCE, POSE AND SHAPE"
         note = f"Method {method}   /   Final verdict {result['status']}"
         if latches and trace["time_s"][i] >= latches[0] - 1e-9:
             note += "   |   " + "   /   ".join(f"Lock {j + 1} at {t:.3f} s" for j, t in enumerate(latches))

@@ -31,6 +31,8 @@ class MotionSync:
     closed_internal_force: float = .02
     closed_shape_duration: float = 2.
     closed_shape_offsets_rad: tuple = (.015, -.015)
+    closed_shape_weight: float = .2
+    closed_capture_shape_s: float = 0.
     closed_internal_feedback: bool = True
     closed_shape_control: bool = True
 
@@ -43,11 +45,14 @@ class MotionSync:
                   self.simultaneous_window_s, *self.gains, self.rank_tolerance, self.damping,
                   self.contact_damping, self.contact_slew_Nm_s, self.interface_distance_m, self.transfer_s,
                   self.closed_linear_damping, self.closed_angular_damping, self.closed_position_gain,
-                  self.closed_attitude_gain, self.closed_internal_force, self.closed_shape_duration)
+                  self.closed_attitude_gain, self.closed_internal_force, self.closed_shape_duration,
+                  self.closed_shape_weight)
         if not np.all(np.isfinite(values)) or min(values) <= 0.:
             raise ValueError("Synchronization limits and window must be positive")
         if len(self.closed_shape_offsets_rad) != 2 or not np.all(np.isfinite(self.closed_shape_offsets_rad)):
             raise ValueError("Expected two finite geometric arm-shape offsets")
+        if self.closed_capture_shape_s and self.closed_capture_shape_s < self.closed_shape_duration:
+            raise ValueError("The finite shape adjustment must precede the hold transition")
 
 
 @dataclass(frozen=True)

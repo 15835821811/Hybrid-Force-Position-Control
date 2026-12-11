@@ -177,14 +177,20 @@ def event_frames(result, trace, plant):
     time = trace["time_s"]
     latches = result["qualification"]["latches"]
     first_contact = min(result["events"], key=lambda e: e["first_contact_s"])
-    peak = np.argmax(np.max(np.abs(trace["detumble_torque_increment_Nm"]), axis=1))
+    if "closed_active" in trace and np.any(trace["closed_active"]):
+        enabled = np.flatnonzero(trace["closed_active"])
+        peak = enabled[np.argmax(np.max(np.abs(trace["actuator_torque_nm"][enabled]), axis=1))]
+        peak_label = "Peak closed-chain motor torque"
+    else:
+        peak = np.argmax(np.max(np.abs(trace["detumble_torque_increment_Nm"]), axis=1))
+        peak_label = "Peak supplemental motor torque"
     events = [
         ("Initial state", time[0]),
         ("Common approach reference endpoint", result["plan"]["alignment_s"] + result["plan"]["approach_s"]),
         (f"First contact · {ARMS[first_contact['port']].lower()} port", first_contact["first_contact_s"]),
         (f"Single lock · {ARMS[latches[0]['port']].lower()} port", latches[0]["time_s"]),
         ("Dual lock", latches[-1]["time_s"]),
-        ("Peak supplemental motor torque", time[peak]),
+        (peak_label, time[peak]),
         ("Onset of sustained stability", latches[-1]["time_s"] + result["diagnostics"]["stable_after_latch_s"]),
         ("20 s after dual lock", time[-1]),
     ]

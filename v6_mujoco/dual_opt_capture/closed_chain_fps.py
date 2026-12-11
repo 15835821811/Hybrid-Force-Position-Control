@@ -41,7 +41,8 @@ def closed_record():
                 closed_net_rank=0, closed_internal_rank=0, closed_shape_rank=0,
                 closed_shape_reference_rad=np.full(2, np.nan), closed_shape_error_rad=np.full(2, np.nan),
                 closed_pose_error_B=np.full(6, np.nan), closed_target_twist_reference_W=np.full(6, np.nan),
-                closed_collision_margin_m=np.nan, closed_shape_rate_rad_s=np.full(2, np.nan))
+                closed_collision_margin_m=np.nan, closed_shape_rate_rad_s=np.full(2, np.nan),
+                closed_hold_weight=0.)
 
 
 class UnifiedClosedChain:
@@ -57,6 +58,7 @@ class UnifiedClosedChain:
         self.shape_reference = None
         self.shape_jacobian_previous = None
         self.settled_since = None
+        self.hold_config = None
 
     def register_prelock(self, target_rotations, wrench):
         self.prelock_wrenches_local = np.stack([np.r_[R.T @ W[:3], R.T @ W[3:]]
@@ -198,9 +200,14 @@ class UnifiedClosedChain:
         damping_map = response[plant.vj] @ remaining
         damping_rhs = -4. * data.qvel[plant.vj] - data.qacc[plant.vj] - response[plant.vj] @ second
         map_shape, rhs_shape = (shape, shape_rhs) if cfg.closed_shape_control else (shape * 0., shape_rhs * 0.)
-        lower = remaining @ np.linalg.lstsq(np.vstack((.2 * map_shape, damping_map, .05 * np.eye(remaining.shape[1]))),
-                                            np.r_[.2 * rhs_shape, damping_rhs, np.zeros(remaining.shape[1])], rcond=None)[0]
-        candidate = (1. - blend) * (self.entry_torque - previous) + blend * (second + lower)
+        shape_weight = cfg.closed_shape_weight
+        lower = remaining @ np.linalg.lstsq(
+            np.vstack((shape_weight * map_shape, damping_map, .05 * np.eye(remaining.shape[1]))),
+            np.r_[shape_weight * rhs_shape, damping_rhs, np.zeros(remaining.shape[1])], rcond=None)[0]
+        coordination = second + lower
+        if cfg.closed_capture_shape_s and data.time - self.since >= cfg.closed_capture_shape_s:
+            coordination = self.maintain_configuration(data, response, coordination, net_map, net_rhs, load_map, load_rhs)
+        candidate = (1. - blend) * (self.entry_torque - previous) + blend * coordination
         slew = cfg.contact_slew_Nm_s * plant.model.opt.timestep
         limits = np.maximum(-slew, -plant.torque - previous), np.minimum(slew, plant.torque - previous)
         objective = (np.vstack((net_map, .45 * load_map)) if cfg.closed_internal_feedback else net_map)
@@ -218,8 +225,27 @@ class UnifiedClosedChain:
         self.mark_hold(data, relative)
         return previous + change
 
+    def maintain_configuration(self, data, response, coordination, net_map, net_rhs, load_map, load_rhs):
+        cfg, plant = self.settings, self.plant
+        q, dq = data.qpos[plant.qj], data.qvel[plant.vj]
+        if self.hold_config is None:
+            self.hold_config = q.copy()
+        weight, _, _ = quintic_state(data.time - self.since - cfg.closed_capture_shape_s, 1.)
+        holding = 6. * (self.hold_config - q) - 9. * dq - data.qacc[plant.vj]
+        gain = .15
+        matrices = [net_map, gain * response[plant.vj], .018 * np.eye(14)]
+        targets = [net_rhs, gain * holding, np.zeros(14)]
+        if cfg.closed_internal_feedback:
+            matrices.append(.45 * load_map)
+            targets.append(.45 * load_rhs)
+        nominal = np.linalg.lstsq(np.vstack(matrices), np.concatenate(targets), rcond=None)[0]
+        self.diagnostics["closed_hold_weight"] = weight
+        return (1. - weight) * coordination + weight * nominal
+
     def mark_hold(self, data, relative):
-        eligible = (data.time - self.since >= self.settings.closed_shape_duration
+        offset = self.settings.closed_capture_shape_s
+        ready_time = offset + 1. if offset else self.settings.closed_shape_duration
+        eligible = (data.time - self.since >= ready_time
                     and np.linalg.norm(relative["v_rel_B"]) <= G5["relative_linear_m_s"]
                     and np.linalg.norm(relative["w_rel_B"]) <= G5["relative_angular_rad_s"]
                     and np.max(abs(data.qvel[self.plant.vj])) <= G5["joint_speed_rad_s"])
