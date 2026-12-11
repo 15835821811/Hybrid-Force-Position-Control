@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "physical_dt_s": 0.002,
+  "pose_period_s": 0.004,
+  "force_period_s": 0.002,
+  "clock": "Physical sample time, first feasible arrival tick, and controller use time",
+  "wrench": "Port-equivalent action on the target at the capture site. Rotation uses sample-time tool axes.",
+  "normal": "Tool-local +Z component of the same measured wrench. Post-lock it includes the weld reaction.",
+  "calibration": "First 0.20 s using an open-gap check greater than 25 mm on measured geometry.",
+  "levels": [
+    {
+      "level": "F0",
+      "force_sigma_N": 0.0,
+      "force_bias_bound_N": 0.0,
+      "torque_sigma_Nm": 0.0,
+      "torque_bias_bound_Nm": 0.0,
+      "translation_sigma_m": 0.0,
+      "orientation_sigma_deg": 0.0,
+      "force_resolution_N": 0.0,
+      "torque_resolution_Nm": 0.0
+    },
+    {
+      "level": "F1",
+      "force_sigma_N": 0.005,
+      "force_bias_bound_N": 0.01,
+      "torque_sigma_Nm": 0.0005,
+      "torque_bias_bound_Nm": 0.001,
+      "translation_sigma_m": 5e-06,
+      "orientation_sigma_deg": 0.002,
+      "force_resolution_N": 0.005,
+      "torque_resolution_Nm": 0.0001
+    },
+    {
+      "level": "F2",
+      "force_sigma_N": 0.015,
+      "force_bias_bound_N": 0.03,
+      "torque_sigma_Nm": 0.0015,
+      "torque_bias_bound_Nm": 0.003,
+      "translation_sigma_m": 1.5e-05,
+      "orientation_sigma_deg": 0.005,
+      "force_resolution_N": 0.005,
+      "torque_resolution_Nm": 0.0001
+    }
+  ],
+  "true_safety_confirmation": "40 ms and 21 consecutive positive actual contact samples",
+  "isolation": {
+    "rows": [
+      {
+        "truth_mass_kg": 20.0,
+        "public_mass_kg": 20.0,
+        "truth_com_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "public_com_m": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "truth_mass_kg": 15.600000000000001,
+        "public_mass_kg": 20.0,
+        "truth_com_m": [
+          0.01,
+          0.0,
+          -0.01
+        ],
+        "public_com_m": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "exclusive_model_objects": true,
+    "initialized_from_truth_target_velocity": false,
+    "controller_receives_truth_case_or_parameters": false
+  }
+}

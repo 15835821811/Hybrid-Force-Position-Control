@@ -188,3 +188,11 @@ tools/symmetric_dual_*.py -text
 output/dual_arm_symmetric_no_wheel_v2/** -text
 output/dual_arm_symmetric_no_wheel_v2/**/*.npz filter=lfs diff=lfs merge=lfs -text
 output/dual_arm_symmetric_no_wheel_v2/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+
+# Stage 2 published media and byte-verified nominal trace.
+v6_mujoco/dual_robust_capture/*.py text eol=lf
+tools/stage2_*.py text eol=lf
+output/dual_robust_capture_stage2/** -text whitespace=cr-at-eol
+output/dual_robust_capture_stage2/**/*.npz filter=lfs diff=lfs merge=lfs -text
+output/dual_robust_capture_stage2/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+output/dual_robust_capture_stage2/**/end_effector_pose_components.csv filter=lfs diff=lfs merge=lfs -text

@@ -1,4 +1,69 @@
-# 自由漂浮双臂同步捕获与协同消旋
+# Stage 2 感知时延与目标惯性不确定性下的双臂鲁棒捕获与协同消旋
+
+本分支在冻结的双臂同步捕获与协同消旋基线上，引入时间对齐状态预测、接触置信度与自适应柔顺控制，以及双锁后的惯性辨识和多惯性模型力矩分配。正式对照使用相同的接近规划、传感扰动和物理裁判。 [固定基线 7654797](https://github.com/15835821811/Hybrid-Force-Position-Control/commit/7654797f5dd051eaade6d20aebb86966914d801e) · [实验协议](output/dual_robust_capture_stage2/EXPERIMENT_PLAN.md)
+
+## 实验结果
+
+| 方法 | 鲁棒捕获 | 鲁棒抓后消旋 | 正式双锁 | 正式全任务 | 冻结随机全任务 |
+|---|---|---|---:|---:|---:|
+| R0 | — | — | 10/14 | 8/14 | 0/32 |
+| R1 | ✓ | — | 12/14 | 8/14 | — |
+| R2 | — | ✓ | 10/14 | 10/14 | — |
+| R3 | ✓ | ✓ | 12/14 | 12/14 | 5/32 |
+
+R3 完成了 10 ms、20 ms 位姿时延、双通道 10 ms 时延和 F1/F2 微力测量工况。最难的两组正式组合扰动分别因关节加速度越限和捕获超时终止。冻结随机集低于 28/32 工程目标，配对精确检验 p = 0.0625。名义 R3 控制耗时 p95 为 8.17 ms，超过 2 ms 控制周期。
+
+共执行 56 个正式方法—场景组合和 64 个冻结随机组合。28 组第二锁前一致性检查和 10 条关键轨迹独立重放均通过。 [完整报告](output/dual_robust_capture_stage2/report.md) · [正式矩阵](output/dual_robust_capture_stage2/comparison_r0_r3.json) · [冻结随机结果](output/dual_robust_capture_stage2/blind_test_results.json) · [独立重放](output/dual_robust_capture_stage2/replay_audit.json)
+
+## 四视角任务视频与全阶段曲线
+
+名义 R3 的右、左接口分别在 3.948 s 和 3.950 s 锁紧，轨迹覆盖 0–23.950 s，包含双锁后完整的 20 s 消旋与保持。末端位置曲线给出工具中心相对捕获位点的带符号 XYZ 位移，姿态采用各自移动捕获坐标系内的外禀 XYZ 欧拉角。PDF 同时给出锁紧局部放大图和世界坐标曲线。
+
+- [完整四视角视频](output/dual_robust_capture_stage2/visualizations/T00_R3/full_mission_four_views.mp4) · [八帧矩阵 PDF](output/dual_robust_capture_stage2/visualizations/T00_R3/eight_frame_matrix.pdf) · [八帧矩阵 PNG](output/dual_robust_capture_stage2/visualizations/T00_R3/eight_frame_matrix.png)
+- [全阶段末端位姿误差](output/dual_robust_capture_stage2/visualizations/T00_R3/end_effector_pose_error.pdf) · [逐拍位姿 CSV](output/dual_robust_capture_stage2/visualizations/T00_R3/end_effector_pose_components.csv)
+- [基座偏移](output/dual_robust_capture_stage2/visualizations/T00_R3/base_displacement.pdf) · [双臂关节位置与速度](output/dual_robust_capture_stage2/visualizations/T00_R3/joint_position_and_velocity.pdf) · [关节角加速度与电机力矩](output/dual_robust_capture_stage2/visualizations/T00_R3/joint_acceleration_and_motor_torque.pdf)
+- [六组代表工况可视化索引](output/dual_robust_capture_stage2/visualizations/index.md) · [五张核心科学图表](output/dual_robust_capture_stage2/report.md#局部输出) · [媒体验证](output/dual_robust_capture_stage2/artifact_validation.json)
+
+<details>
+<summary>预览名义 R3 八帧矩阵</summary>
+
+![名义 R3 对准、接触、双锁、消旋与保持八帧矩阵](output/dual_robust_capture_stage2/visualizations/T00_R3/eight_frame_matrix.png)
+
+</details>
+
+## 下载与复现
+
+实验档案包含全部正式与随机运行的回执、六组图册及名义 R3 完整逐拍轨迹。视频、逐拍 CSV 和原始数值块可通过 Git LFS 获取。复现使用 Python 3.9、MuJoCo 3.3.2、NumPy 1.26.4 和 SciPy 1.11.2。视频生成还需要 FFmpeg、FFprobe 和可用的 MuJoCo 渲染环境。 [执行环境与接口](output/dual_robust_capture_stage2/handoff.json)
+
+从仓库根目录运行以下 PowerShell 命令，重放分支随附的名义 R3 轨迹。
+
+~~~powershell
+git lfs pull --include="output/dual_robust_capture_stage2/**"
+python -m pip install mujoco==3.3.2 numpy==1.26.4 scipy==1.11.2 matplotlib==3.8.0 Pillow==10.2.0 PyYAML==6.0.1
+$env:OPENBLAS_NUM_THREADS = '1'
+$env:OMP_NUM_THREADS = '1'
+$env:MKL_NUM_THREADS = '1'
+$env:BLIS_NUM_THREADS = '1'
+$stage2Archive = 'output/dual_robust_capture_stage2'
+python -m tools.stage2_replay tmp/stage2-audit "$stage2Archive/formal/T00_R3/result.json" --workers 1
+~~~
+
+在新的目录中重跑正式与随机实验，并重新生成科学图表。
+
+~~~powershell
+$stage2Run = 'tmp/stage2-reproduction'
+python -m tools.stage2_preflight "$stage2Run/preflight.json"
+python -m v6_mujoco.dual_robust_capture.run formal --output $stage2Run --workers 12
+python -m v6_mujoco.dual_robust_capture.run blind --output $stage2Run --workers 12
+python -m tools.stage2_report $stage2Run --require-complete
+python -m tools.stage2_science_figures $stage2Run
+python -m tools.stage2_media "$stage2Run/formal/T00_R3/result.json" --output "$stage2Run/visualizations/T00_R3"
+~~~
+
+<details>
+<summary>冻结确定性基线的发布说明</summary>
+
+## 自由漂浮双臂同步捕获与协同消旋
 
 本轮发布分支为 `codex/dual-arm-optimal-capture-detumbling`。它以最新双臂融合捕获提交 `9f3b430` 为起点，收录六维同步接近、渐进柔顺捕获、状态触发双锁及双臂末端力矩协调消旋的完整实现和验证结果。[冻结融合基线](https://github.com/15835821811/Hybrid-Force-Position-Control/tree/codex/dual-arm-force-position-shape)
 
@@ -21,6 +86,8 @@ python -m v6_mujoco.dual_opt_capture.run optimal-sync
 python -m tools.optimal_sync_detumbling_figures
 python -m tools.optimal_sync_capture_media
 ```
+
+</details>
 
 <details>
 <summary>历史实验与原 Flexiv Rizon 4s 仿真环境说明</summary>

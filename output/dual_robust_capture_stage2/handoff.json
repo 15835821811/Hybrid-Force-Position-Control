@@ -1,0 +1,79 @@
+{
+  "branch": "codex/dual-arm-robust-capture-detumbling-stage2",
+  "baseline_commit": "7654797f5dd051eaade6d20aebb86966914d801e",
+  "formal_source_commit": "52be895d9c71db649d5ab3ad47513b46b5bbbd6a",
+  "final_source_commit": "db0149ad3f4664d7d9fcac72d27f6f1986575d90",
+  "implementation_sha256": "c6d147fc249e262f2f97d7076d8272a5a0dcf6fbc0e43062f04a6f453c65fc78",
+  "environment": {
+    "mujoco": "3.3.2",
+    "numpy": "1.26.4",
+    "scipy": "1.11.2",
+    "threads": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1"
+    },
+    "python": "3.9.18",
+    "platform": "Windows-10-10.0.26200-SP0"
+  },
+  "output": "output/dual_robust_capture_stage2",
+  "execution": [
+    "python -m v6_mujoco.dual_robust_capture.run formal --output <output> --workers 12",
+    "python -m v6_mujoco.dual_robust_capture.run blind --output <output> --workers 12",
+    "python -m tools.stage2_report <output> --require-complete",
+    "python -m tools.stage2_replay <output> <paths from evidence_selection.json>",
+    "python -m tools.stage2_science_figures <output>",
+    "python -m tools.stage2_media <source result.json> --output <output>/visualizations/<id>",
+    "python -m tools.stage2_publish <output>"
+  ],
+  "interface": "Stage2Adapter assembles a private prediction plant from the baseline model and a public packet policy.",
+  "final_stop": "Independent worktree awaiting manual review",
+  "media": [
+    {
+      "role": "nominal",
+      "source": "formal/T00_R3/result.json",
+      "id": "T00_R3",
+      "complete_mission": true,
+      "duration_s": 23.949999999997605
+    },
+    {
+      "role": "delay_20_ms",
+      "source": "formal/T03_R0/result.json",
+      "id": "T03_R0",
+      "complete_mission": false,
+      "duration_s": 23.949999999997605
+    },
+    {
+      "role": "delay_20_ms",
+      "source": "formal/T03_R3/result.json",
+      "id": "T03_R3",
+      "complete_mission": true,
+      "duration_s": 23.949999999997605
+    },
+    {
+      "role": "inertia_pair",
+      "source": "formal/T11_R1/result.json",
+      "id": "T11_R1",
+      "complete_mission": true,
+      "duration_s": 23.949999999997605
+    },
+    {
+      "role": "inertia_pair",
+      "source": "formal/T11_R3/result.json",
+      "id": "T11_R3",
+      "complete_mission": true,
+      "duration_s": 23.949999999997605
+    },
+    {
+      "role": "worst_passing",
+      "source": "blind/B24_R3/result.json",
+      "id": "B24_R3",
+      "complete_mission": true,
+      "duration_s": 23.99199999999758
+    }
+  ],
+  "archived_full_trace_ids": [
+    "T00_R3"
+  ]
+}
