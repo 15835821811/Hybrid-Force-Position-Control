@@ -84,13 +84,19 @@ def code_identity():
     return digest({p.relative_to(PROJECT_ROOT).as_posix(): sha(p) for p in sorted(files)})
 
 
-def case_config(case, plan):
+def case_config(case, plan, *, ideal_motion=False):
     if case not in CASES and case not in {f"BT{i:02d}" for i in range(1, 11)}:
         raise ValueError(f"Unregistered case: {case}")
     archived = load_json(ARCHIVE / "runs" / CASES.get(case, case) / "effective_config.json")
     config = archived["effective"]
     if digest(config) != archived["effective_sha256"]:
         raise ValueError("Archived Step 2 effective configuration hash mismatch")
+    if ideal_motion and case == "inertia25":
+        nominal = case_config("nominal", plan)
+        # Vary only mass and inertia in the matched known-state comparison.
+        for key in ("truth_mass_factor", "truth_inertia_factor"):
+            nominal[key] = config[key]
+        config = nominal
     config.update(first_port=plan.first_port, approach_s=plan.approach_duration_s,
                   stagger_s=plan.port_stagger_s)
     return config
@@ -102,7 +108,7 @@ def physical_identity(plan, case, horizon, *, fusion=None, motion_sync=None):
         parameters = dict(controller=parameters, motion_sync=asdict(motion_sync))
     return digest(dict(baseline=BASELINE, code=code_identity(), model=MODEL_SHA, layout=LAYOUT_SHA,
                        parameters=parameters, case=case, dt_s=DT,
-                       effective_config=case_config(case, plan), horizon=horizon,
+                       effective_config=case_config(case, plan, ideal_motion=motion_sync is not None), horizon=horizon,
                        recording="light" if horizon == "short" else "full", environment=environment(),
                        objective=plan.objective_definition_id))
 
@@ -402,7 +408,7 @@ def evaluate_candidate(plan, case, horizon, budget, directory, *, fusion=None, m
     identity = physical_identity(plan, case, horizon, fusion=fusion, motion_sync=motion_sync)
     if sha(SCENE) != MODEL_SHA or sha(LAYOUT) != LAYOUT_SHA:
         raise ValueError("Frozen inputs changed")
-    config = case_config(case, plan)
+    config = case_config(case, plan, ideal_motion=motion_sync is not None)
     config.update(window={"short": "dual_opt_prefix", "post20": "relative20",
                           "post60": "dual_opt_long"}[horizon], post_latch_s=duration)
     if motion_sync is not None:

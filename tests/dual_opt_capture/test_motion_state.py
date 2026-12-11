@@ -8,6 +8,7 @@ from v6_mujoco.dual_chain.dynamics import interfaces, mass_matrix
 from v6_mujoco.dual_opt_capture import evaluate as physical
 from v6_mujoco.dual_opt_capture.acceleration_sync import constraint_response
 from v6_mujoco.dual_opt_capture.adapter import Step2Adapter
+from v6_mujoco.dual_opt_capture.closed_chain_fps import grasp_maps
 from v6_mujoco.dual_opt_capture.motion_state import (
     Motion, alignment_motion, point_derivative, point_motion, quintic_state, read_target, transported_motion,
 )
@@ -51,6 +52,20 @@ class MotionStateTest(unittest.TestCase):
         plan = Plan()
         config = physical.case_config("nominal", plan)
         return Step2Adapter(plan, config).truth_plant(physical.SCENE.read_text(encoding="utf-8"))
+
+    def test_nonnominal_case_only_varies_mass_and_inertia(self):
+        nominal = physical.case_config("nominal", Plan(), ideal_motion=True)
+        changed = physical.case_config("inertia25", Plan(), ideal_motion=True)
+        differences = {key for key in nominal if nominal[key] != changed[key]}
+        self.assertEqual(differences, {"truth_mass_factor", "truth_inertia_factor"})
+        self.assertEqual(changed["truth_mass_factor"], 1.25)
+        self.assertEqual(changed["truth_inertia_factor"], [1.25] * 3)
+
+    def test_weighted_grasp_and_internal_projector(self):
+        G, right_inverse, internal = grasp_maps(np.array([[.02, .15, -.03], [-.01, -.15, .04]]))
+        np.testing.assert_allclose(G @ right_inverse, np.eye(6), atol=1e-12, rtol=0.)
+        np.testing.assert_allclose(G @ internal, 0., atol=1e-12, rtol=0.)
+        np.testing.assert_allclose(internal @ internal, internal, atol=1e-12, rtol=0.)
 
     def test_target_site_transport_matches_mujoco_including_centripetal_acceleration(self):
         plant = self.nominal_plant()

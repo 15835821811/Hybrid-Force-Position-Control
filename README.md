@@ -1,4 +1,11 @@
-# 自由漂浮双臂同步捕获与协同消旋
+# 自由漂浮双臂二阶运动同步捕获与闭链力—位—形协调消旋
+
+当前分支以 `7654797f5dd051eaade6d20aebb86966914d801e` 为开发基线。名义完整方法 D 在 4.004 s 右锁、4.042 s 左锁，于 24.042 s 完成原 20 s 保持。目标质量和惯量增加 25% 的配对工况也通过。同一名义设置中，关闭内力反馈触发安全停机，关闭闭链臂形调节后两侧参考跟踪误差增加。
+
+- [试验报告与复现入口](reports/motion_sync_v1.md)
+- [执行计划](EXECUTION_PLAN.md) · [运行账本](PROGRESS.md) · [登记配置](configs/dual_opt_capture/motion_sync_v1.json)
+
+## 冻结基线的历史资料
 
 本轮发布分支为 `codex/dual-arm-optimal-capture-detumbling`。它以最新双臂融合捕获提交 `9f3b430` 为起点，收录六维同步接近、渐进柔顺捕获、状态触发双锁及双臂末端力矩协调消旋的完整实现和验证结果。[冻结融合基线](https://github.com/15835821811/Hybrid-Force-Position-Control/tree/codex/dual-arm-force-position-shape)
 
