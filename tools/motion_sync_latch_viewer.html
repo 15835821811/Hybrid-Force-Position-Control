@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双臂锁紧与目标运动 · 逐拍核查</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:22px min(3vw,46px) 54px;max-width:1680px;background:#f2f6fa;color:#102c44;font:15px/1.6 "Microsoft YaHei",sans-serif}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,2vw,31px)}h2{font-size:18px}p{color:#4f6377}a{color:#155d9c;text-decoration:none;font-weight:600}
+a:hover{text-decoration:underline}header,nav,#actions,#events,.title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.title{justify-content:space-between}nav{gap:19px}header{margin-bottom:16px}
+button,select{padding:7px 12px;border:1px solid #c9d8e6;border-radius:7px;background:white;font:inherit;cursor:pointer;color:#173c5d;white-space:nowrap}
+button[aria-current="true"],#play{background:#155d9c;color:white;border-color:#155d9c}button:hover{box-shadow:0 0 0 2px #94bedb}
+section,aside{background:white;border:1px solid #d4e1ed;border-radius:14px;padding:16px}
+main{display:grid;grid-template-columns:1.5fr minmax(478px,1fr);gap:16px;align-items:start}
+video{width:100%;background:#0a1322;display:block;aspect-ratio:16/9;border-radius:9px;cursor:pointer}
+input{width:100%;accent-color:#155d9c;cursor:pointer;margin:15px 0 10px}#status{margin-left:auto;font:600 18px Consolas,monospace}
+#events{margin:12px 0;gap:6px}#events button{font-size:13px;padding:5px 9px}
+table{width:100%;border-collapse:collapse;font:clamp(12px,1vw,15px)/1.2 Consolas,monospace;text-align:right;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid #e1eaf2;padding:9px 3px}td:last-child{color:#155d9c;font-weight:bold}
+th{font:13px/1.35 "Microsoft YaHei",sans-serif;color:#345168}th:first-child{text-align:left}
+tr:nth-child(2n){background:#f7fafc}#stamp{color:#1768ac;font:600 19px Consolas,monospace}
+aside p,section p{font-size:13px;margin-top:12px}#plates{margin-top:18px}#chart{display:block;width:100%;max-width:1220px;margin:auto}
+.sub{font-size:13px;color:#536b7c;margin-top:4px}
+@media(max-width:1080px){main{display:block}aside{margin-top:12px}table{font-size:14px}#status{font-size:16px}}
+@media(max-width:550px){body{padding:10px 6px}section,aside{padding:9px}table{font-size:11px}td,th{padding:7px 1px}th{font-size:11px}button{padding:6px 9px}#status{width:100%;margin:0}}
+</style>
+<header><div><h1>双臂锁紧与目标运动</h1><p class="sub">名义 D 组　·　3.700–6.000 s　·　500 Hz 原始轨迹　·　0.1 倍速</p></div>
+<nav><a href="lock_transition_diagnostics.pdf">九页曲线 PDF</a><a download href="lock_transition_2ms.csv">逐拍 CSV</a><a download href="lock_transition_2ms.npz">数组 NPZ</a></nav></header>
+<main>
+<section>
+<video id="video" preload="auto" muted playsinline aria-label="双接口固定视角回放" src="lock_interfaces_0p1x.mp4"></video>
+<input aria-label="仿真时间" id="slider" type="range" min="0" max="1150" step="1" value="0">
+<div id="actions"><button id="play">播放</button><button id="prev">−2 ms</button><button id="next">+2 ms</button><span id="status"></span></div>
+<div id="events"></div>
+<p>按 ← 或 → 逐拍查看。视频十字固定在双锁时的惯性位置，白点随目标运动。双锁后 52 ms 角速度模长达到峰值，190 ms 首次降至双锁值的一半。</p>
+</section>
+<aside><div class="title"><h2>惯性系 W 逐拍读数</h2><span id="stamp"></span></div>
+<table><thead><tr><th>物理量</th><th>X</th><th>Y</th><th>Z</th><th>模长</th></tr></thead><tbody id="values"></tbody></table>
+<p>“前”和“后”对应同一物理时刻更新指令及切换约束前后的动力学解。力矩统一移至目标质心。姿态为相对双锁姿态的旋转向量。</p>
+<p id="extra"></p>
+</aside>
+</main>
+<section id="plates"><div class="title"><h2>曲线对照</h2><select id="pick" aria-label="切换曲线"></select><a id="pdf">打开本页 PDF</a></div><img alt="所选物理量曲线" id="chart"></section>
+<script>
+const data=__TRACE__,marks=__EVENTS__,charts=__CHARTS__,labels=__LABELS__;
+const $=id=>document.getElementById(id), v=$('video'), slider=$('slider'),last=data.length-1, lock=marks[2][1];
+const fmt=i=>(3.7+i*.002).toFixed(3),body=$('values');
+const cells=labels.map(name=>{
+ const row=document.createElement('tr'),head=document.createElement('th');
+ head.textContent=name;row.append(head);body.append(row);
+ return [0,1,2,3].map(()=>row.appendChild(document.createElement('td')));
+});
+for(const [text,i] of marks){
+ const b=document.createElement('button');b.textContent=text+' '+fmt(i);b.dataset.frame=i;b.onclick=()=>jump(i);$('events').append(b);
+}
+let current=-1;
+function draw(i){
+ i=Math.min(last,Math.max(0,i));if(i===current)return;
+ current=i;slider.value=i;
+ const delta=2*(i-lock),r=data[i];
+ $('status').textContent='t = '+fmt(i)+' s    '+(delta>=0?'+':'')+delta+' ms';
+ $('stamp').textContent='W  /  '+fmt(i)+' s';
+ for(const el of $('events').children)el.setAttribute('aria-current',Number(el.dataset.frame)===i);
+ cells.forEach((row,j)=>row.forEach((el,k)=>el.textContent=r[j*4+k].toFixed(6)));
+ $('extra').textContent='沿双锁转轴的角速度分量为 '+r.at(-2).toFixed(7)+' rad/s，闭链权重为 '+(r.at(-1)*100).toFixed(2)+'%。';
+}
+function jump(i){
+ v.pause();draw(i);v.currentTime=(current+.25)/50;
+}
+function play(){if(v.paused){if(current===last)jump(0);v.play()}else v.pause()}
+$('play').onclick=play;v.onclick=play;
+$('prev').onclick=()=>jump(current-1);$('next').onclick=()=>jump(current+1);
+slider.oninput=()=>jump(+slider.value);
+v.onplay=()=>{$('play').textContent='暂停'};
+v.onpause=()=>{$('play').textContent='播放'};
+v.onended=()=>draw(last);
+v.onerror=()=>{$('status').textContent='请确认视频文件位于同一目录'};
+function update(_,meta){
+ if(!v.paused)draw(Math.round(50*meta.mediaTime));
+ v.requestVideoFrameCallback(update);
+}
+if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(update);
+else v.ontimeupdate=()=>{if(!v.paused)draw(Math.floor(v.currentTime*50))};
+document.addEventListener('keydown',ev=>{
+ if(ev.target.tagName==='SELECT')return;
+ if(ev.key==='ArrowLeft'||ev.key==='ArrowRight'){ev.preventDefault();jump(current+(ev.key==='ArrowRight'?1:-1))}
+});
+const menu=$('pick');
+for(const [name,base] of charts)menu.add(new Option(name,base));
+menu.onchange=()=>{$('chart').src=menu.value+'.png';$('pdf').href=menu.value+'.pdf'};
+menu.onchange();draw(0);
+</script>
+</html>
